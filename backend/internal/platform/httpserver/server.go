@@ -11,6 +11,8 @@ import (
 	authrepo "github.com/diegoafg1009/PuntoVecinal/backend/internal/auth/repository"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/categories"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/categories/repository"
+	"github.com/diegoafg1009/PuntoVecinal/backend/internal/notices"
+	noticesrepo "github.com/diegoafg1009/PuntoVecinal/backend/internal/notices/repository"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/auth"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/config"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/storage"
@@ -26,6 +28,8 @@ type Server struct {
 	accounts   authmodule.Repository
 	categories categories.Repository
 	reports    reports.Repository
+	notices    notices.Repository
+	noticeOpts notices.Options
 	photos     reports.PhotoStore
 	embedder   reports.Embedder
 	verifier   auth.RequestVerifier
@@ -41,9 +45,15 @@ func NewServer(cfg config.Config, db *pgxpool.Pool, verifier auth.RequestVerifie
 		accounts:   authrepo.NewPgRepository(db),
 		categories: repository.NewPgRepository(db),
 		reports:    reportsrepo.NewPgRepository(db),
+		notices:    noticesrepo.NewPgRepository(db),
+		noticeOpts: notices.Options{UnsubscribeSecret: []byte(cfg.Email.UnsubscribeSecret)},
 		photos:     storage.NewS3(cfg.S3),
 		embedder:   embedder,
 		verifier:   verifier,
+	}
+
+	if cfg.WebPush.Configured() {
+		s.noticeOpts.WebPushKey = cfg.WebPush.PublicKey
 	}
 
 	handler, err := s.RegisterRoutes()

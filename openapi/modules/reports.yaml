@@ -700,7 +700,7 @@ components:
       enum: [publicado, derivado, recibido, en_atencion, atendido, cerrado]
     Report:
       type: object
-      required: [id, title, details, category, status, location, reference, authorName, createdAt, photos, affectedCount, contributionCount, commentCount, support]
+      required: [id, title, details, category, status, location, reference, authorName, createdAt, photos, affectedCount, contributionCount, commentCount, support, following]
       properties:
         id:
           type: string
@@ -747,6 +747,9 @@ components:
           description: Number of comments of the report.
         support:
           $ref: "#/components/schemas/SupportState"
+        following:
+          type: boolean
+          description: Whether the caller follows the report.
     ReportSummary:
       type: object
       description: A report as a card of the list shows it.

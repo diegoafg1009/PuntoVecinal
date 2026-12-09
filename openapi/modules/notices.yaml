@@ -1,0 +1,431 @@
+# Module notices: following reports, the notices of an account, notification
+# settings, "Mi zona", web push subscriptions and the email unsubscribe link.
+# Referenced from ../openapi.yaml.
+paths:
+  /reports/{id}/follow:
+    put:
+      operationId: followReport
+      summary: Follow a report
+      description: >-
+        Makes the caller follow the report, so that its news create notices for
+        them. Following twice changes nothing. Publishing, marking "También me
+        afecta" and adding an aporte follow a report on their own.
+      tags: [notices]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "204":
+          description: The caller follows the report.
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "404":
+          $ref: ../schemas/common.yaml#/NotFound
+    delete:
+      operationId: unfollowReport
+      summary: Unfollow a report
+      description: >-
+        Stops the caller from following the report. Unfollowing a report that
+        was not followed changes nothing.
+      tags: [notices]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      responses:
+        "204":
+          description: The caller does not follow the report.
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "404":
+          $ref: ../schemas/common.yaml#/NotFound
+  /me/notices:
+    get:
+      operationId: listNotices
+      summary: List the caller's notices
+      description: >-
+        Returns the notices of the caller, newest first by their last update, in
+        pages, with the number of unread notices. Pass the `nextCursor` of a
+        page as `cursor` to get the following one. Only neighbors with an
+        account have notices.
+      tags: [notices]
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor of the page to get, as returned in `nextCursor`.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of notices in the page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: A page of notices, possibly empty.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoticePage"
+        "400":
+          description: The cursor is not one the API issued, or the limit is out of range.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: invalid cursor
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "403":
+          $ref: "#/components/responses/AccountRequired"
+  /me/notices/{id}/read:
+    post:
+      operationId: markNoticeRead
+      summary: Mark a notice read
+      description: >-
+        Marks one of the caller's notices read. Marking a read notice changes
+        nothing. A notice of another neighbor answers 404.
+      tags: [notices]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: >-
+            Id of the notice (a UUID). It is a plain string so that a malformed
+            id answers 404 like an unknown one.
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The notice is read.
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "403":
+          $ref: "#/components/responses/AccountRequired"
+        "404":
+          $ref: ../schemas/common.yaml#/NotFound
+  /me/notification-settings:
+    get:
+      operationId: getNotificationSettings
+      summary: Get the caller's notification settings
+      description: >-
+        Returns the notification settings of the caller's account, with
+        "Mi zona" and the public key web push needs (null when web push is not
+        configured on the server).
+      tags: [notices]
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "403":
+          $ref: "#/components/responses/AccountRequired"
+    patch:
+      operationId: updateNotificationSettings
+      summary: Update the caller's notification settings
+      description: >-
+        Changes the settings sent in the body and leaves the others as they are.
+        At least one must be sent.
+      tags: [notices]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationSettingsUpdate"
+      responses:
+        "200":
+          description: The settings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+        "400":
+          description: The body is malformed or changes nothing.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: nothing to update
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "403":
+          $ref: "#/components/responses/AccountRequired"
+  /me/zone:
+    put:
+      operationId: setZone
+      summary: Set "Mi zona"
+      description: >-
+        Saves the point used to notify about new reports near it (about 300 m).
+      tags: [notices]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./reports.yaml#/components/schemas/Location
+      responses:
+        "204":
+          description: Mi zona is saved.
+        "400":
+          description: The body is malformed or the coordinates are out of range.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: invalid location
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "403":
+          $ref: "#/components/responses/AccountRequired"
+    delete:
+      operationId: clearZone
+      summary: Remove "Mi zona"
+      description: Removes the saved point. Removing it when there is none changes nothing.
+      tags: [notices]
+      responses:
+        "204":
+          description: The caller has no Mi zona.
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "403":
+          $ref: "#/components/responses/AccountRequired"
+  /me/push-subscriptions:
+    put:
+      operationId: addPushSubscription
+      summary: Register a browser for web notifications
+      description: >-
+        Stores the web push subscription of the caller's browser. An endpoint
+        already stored for another neighbor moves to the caller.
+      tags: [notices]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscription"
+      responses:
+        "204":
+          description: The subscription is stored.
+        "400":
+          description: The subscription is malformed.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: invalid push subscription
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "403":
+          $ref: "#/components/responses/AccountRequired"
+    delete:
+      operationId: removePushSubscription
+      summary: Remove a browser from web notifications
+      description: >-
+        Removes the caller's subscription for the endpoint. Removing one that
+        does not exist changes nothing.
+      tags: [notices]
+      parameters:
+        - name: endpoint
+          in: query
+          required: true
+          description: Endpoint of the subscription to remove.
+          schema:
+            type: string
+            maxLength: 2048
+      responses:
+        "204":
+          description: The browser has no subscription for the caller.
+        "400":
+          description: The endpoint is missing or too long.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: invalid push subscription
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "403":
+          $ref: "#/components/responses/AccountRequired"
+  /email/unsubscribe:
+    post:
+      operationId: unsubscribeEmail
+      summary: Stop notice emails from an email link
+      description: >-
+        Turns "Avisos por correo" off for the account the token was issued to,
+        without signing in. Public: the signed token is the credential. It also
+        serves the one-click unsubscribe of mail apps (RFC 8058), so any body is
+        ignored. It never reveals the email or the user id.
+      tags: [notices]
+      security: []
+      parameters:
+        - name: token
+          in: query
+          required: true
+          description: The token of the link in the email.
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        "204":
+          description: Notice emails are off for that account.
+        "400":
+          description: The token is missing, malformed or was not issued by the API.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: invalid token
+components:
+  responses:
+    AccountRequired:
+      description: The caller has a guest session; only accounts have notices and settings.
+      content:
+        text/plain:
+          schema:
+            type: string
+            example: an account is required
+  parameters:
+    ReportId:
+      name: id
+      in: path
+      required: true
+      description: >-
+        Id of the report (a UUID). It is a plain string so that a malformed id
+        answers 404 like an unknown one.
+      schema:
+        type: string
+  schemas:
+    NoticeReport:
+      type: object
+      required: [id, title, category, mine]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        category:
+          type: string
+          description: Label of the report category, in Spanish.
+        mine:
+          type: boolean
+          description: Whether the caller published the report.
+    Notice:
+      type: object
+      required: [id, kind, report, count, status, authorName, distanceMeters, createdAt, updatedAt, read]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [aporte, status, comments, support, nearby]
+        report:
+          $ref: "#/components/schemas/NoticeReport"
+        count:
+          type: integer
+          minimum: 1
+          description: >-
+            Comments grouped in the notice (`comments`), or the affected count
+            of the report (`support`); 1 for the other kinds.
+        status:
+          nullable: true
+          description: The new status (`status`); null for the other kinds.
+          allOf:
+            - $ref: ./reports.yaml#/components/schemas/ReportStatus
+        authorName:
+          type: string
+          nullable: true
+          description: >-
+            Public name of the author of the aporte (`aporte`); null for the
+            other kinds and when the author gave no name.
+        distanceMeters:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: >-
+            Meters from «Mi zona» to the report when the notice was created
+            (`nearby`); null for the other kinds.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+    NoticePage:
+      type: object
+      required: [items, unreadCount, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notice"
+        unreadCount:
+          type: integer
+          minimum: 0
+          description: Unread notices of the caller, in all pages.
+        nextCursor:
+          type: string
+          nullable: true
+          description: Cursor of the next page; null on the last page.
+    NotificationSettings:
+      type: object
+      required: [emailEnabled, webPushEnabled, webPushAsked, nearbyEnabled, zone, hasEmail, webPushKey]
+      properties:
+        emailEnabled:
+          type: boolean
+        webPushEnabled:
+          type: boolean
+        webPushAsked:
+          type: boolean
+          description: Whether the first-follow dialog already got an answer.
+        nearbyEnabled:
+          type: boolean
+        zone:
+          nullable: true
+          description: '"Mi zona"; null when not set.'
+          allOf:
+            - $ref: ./reports.yaml#/components/schemas/Location
+        hasEmail:
+          type: boolean
+          description: Whether the account has a confirmed email.
+        webPushKey:
+          type: string
+          nullable: true
+          description: Public VAPID key; null when web push is not configured.
+    NotificationSettingsUpdate:
+      type: object
+      properties:
+        emailEnabled:
+          type: boolean
+        webPushEnabled:
+          type: boolean
+        webPushAsked:
+          type: boolean
+        nearbyEnabled:
+          type: boolean
+    PushSubscription:
+      type: object
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          maxLength: 2048
+          description: HTTPS URL of the push service for this browser.
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh:
+              type: string
+            auth:
+              type: string

@@ -20,6 +20,7 @@ const session = useSessionStore()
 const toast = useToast()
 const saveAccountInvite = useSaveAccountInvite()
 const queryClient = useQueryClient()
+const webPushPrompt = useWebPushPrompt()
 const { data: categories } = useCategories()
 
 const form = useTemplateRef('form')
@@ -89,6 +90,7 @@ const { mutate: publish, isPending } = useMutation({
     if (session.isAnonymous) saveAccountInvite.value = { reportId: created.id, kind: 'published' }
     await navigateTo(`/reports/${created.id}`)
     toast.add({ title: 'Reporte publicado', icon: 'i-lucide-circle-check', color: 'success' })
+    webPushPrompt.offer()
   },
   onError: (error) => {
     publishError.value = error instanceof PublishError && error.status === TOO_MANY_REPORTS

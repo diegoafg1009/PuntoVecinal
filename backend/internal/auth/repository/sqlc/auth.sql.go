@@ -133,6 +133,29 @@ func (q *Queries) MoveReportContributions(ctx context.Context, arg MoveReportCon
 	return err
 }
 
+const moveReportFollows = `-- name: MoveReportFollows :exec
+with moved as (
+  delete from public.report_follows f
+  where f.user_id = $2
+  returning f.report_id, f.created_at
+)
+insert into public.report_follows (report_id, user_id, created_at)
+select report_id, $1, created_at from moved
+on conflict (report_id, user_id) do nothing
+`
+
+type MoveReportFollowsParams struct {
+	Target pgtype.UUID `json:"target"`
+	Source pgtype.UUID `json:"source"`
+}
+
+// The guest's follows go to the account in one statement; follows the account
+// already has are kept as they are, so nobody follows a report twice.
+func (q *Queries) MoveReportFollows(ctx context.Context, arg MoveReportFollowsParams) error {
+	_, err := q.db.Exec(ctx, moveReportFollows, arg.Target, arg.Source)
+	return err
+}
+
 const moveReportSupports = `-- name: MoveReportSupports :exec
 update public.report_supports
 set user_id = $1

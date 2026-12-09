@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/vue-query';
 
 import { client } from '../client.gen';
-import { claimGuestTransfer, createGuestTransfer, createReport, createReportComment, createReportContribution, findSimilarReports, getHealthz, getMe, getReport, getReportMap, listCategories, listMyReports, listReportContributions, listReports, listReportThread, type Options, searchReports, supportReport, unsupportReport } from '../sdk.gen';
-import type { ClaimGuestTransferData, ClaimGuestTransferError, ClaimGuestTransferResponse, CreateGuestTransferData, CreateGuestTransferError, CreateGuestTransferResponse, CreateReportCommentData, CreateReportCommentError, CreateReportCommentResponse, CreateReportContributionData, CreateReportContributionError, CreateReportContributionResponse, CreateReportData, CreateReportError, CreateReportResponse, FindSimilarReportsData, FindSimilarReportsError, FindSimilarReportsResponse, GetHealthzData, GetHealthzError, GetMeData, GetMeError, GetMeResponse, GetReportData, GetReportError, GetReportMapData, GetReportMapError, GetReportMapResponse, GetReportResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListMyReportsData, ListMyReportsError, ListMyReportsResponse, ListReportContributionsData, ListReportContributionsError, ListReportContributionsResponse, ListReportsData, ListReportsError, ListReportsResponse, ListReportThreadData, ListReportThreadError, ListReportThreadResponse, SearchReportsData, SearchReportsError, SearchReportsResponse, SupportReportData, SupportReportError, SupportReportResponse, UnsupportReportData, UnsupportReportError, UnsupportReportResponse } from '../types.gen';
+import { addPushSubscription, claimGuestTransfer, clearZone, createGuestTransfer, createReport, createReportComment, createReportContribution, findSimilarReports, followReport, getHealthz, getMe, getNotificationSettings, getReport, getReportMap, listCategories, listMyReports, listNotices, listReportContributions, listReports, listReportThread, markNoticeRead, type Options, removePushSubscription, searchReports, setZone, supportReport, unfollowReport, unsubscribeEmail, unsupportReport, updateNotificationSettings } from '../sdk.gen';
+import type { AddPushSubscriptionData, AddPushSubscriptionError, AddPushSubscriptionResponse, ClaimGuestTransferData, ClaimGuestTransferError, ClaimGuestTransferResponse, ClearZoneData, ClearZoneError, ClearZoneResponse, CreateGuestTransferData, CreateGuestTransferError, CreateGuestTransferResponse, CreateReportCommentData, CreateReportCommentError, CreateReportCommentResponse, CreateReportContributionData, CreateReportContributionError, CreateReportContributionResponse, CreateReportData, CreateReportError, CreateReportResponse, FindSimilarReportsData, FindSimilarReportsError, FindSimilarReportsResponse, FollowReportData, FollowReportError, FollowReportResponse, GetHealthzData, GetHealthzError, GetMeData, GetMeError, GetMeResponse, GetNotificationSettingsData, GetNotificationSettingsError, GetNotificationSettingsResponse, GetReportData, GetReportError, GetReportMapData, GetReportMapError, GetReportMapResponse, GetReportResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListMyReportsData, ListMyReportsError, ListMyReportsResponse, ListNoticesData, ListNoticesError, ListNoticesResponse, ListReportContributionsData, ListReportContributionsError, ListReportContributionsResponse, ListReportsData, ListReportsError, ListReportsResponse, ListReportThreadData, ListReportThreadError, ListReportThreadResponse, MarkNoticeReadData, MarkNoticeReadError, MarkNoticeReadResponse, RemovePushSubscriptionData, RemovePushSubscriptionError, RemovePushSubscriptionResponse, SearchReportsData, SearchReportsError, SearchReportsResponse, SetZoneData, SetZoneError, SetZoneResponse, SupportReportData, SupportReportError, SupportReportResponse, UnfollowReportData, UnfollowReportError, UnfollowReportResponse, UnsubscribeEmailData, UnsubscribeEmailError, UnsubscribeEmailResponse, UnsupportReportData, UnsupportReportError, UnsupportReportResponse, UpdateNotificationSettingsData, UpdateNotificationSettingsError, UpdateNotificationSettingsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -578,4 +578,247 @@ export const listReportThreadInfiniteOptions = (options: Options<ListReportThrea
         queryKey: listReportThreadInfiniteQueryKey(options)
     });
     return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Unfollow a report
+ *
+ * Stops the caller from following the report. Unfollowing a report that was not followed changes nothing.
+ */
+export const unfollowReportMutation = (options?: Partial<Options<UnfollowReportData>>): UseMutationOptions<UnfollowReportResponse, UnfollowReportError, Options<UnfollowReportData>> => {
+    const mutationOptions: UseMutationOptions<UnfollowReportResponse, UnfollowReportError, Options<UnfollowReportData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await unfollowReport({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Follow a report
+ *
+ * Makes the caller follow the report, so that its news create notices for them. Following twice changes nothing. Publishing, marking "También me afecta" and adding an aporte follow a report on their own.
+ */
+export const followReportMutation = (options?: Partial<Options<FollowReportData>>): UseMutationOptions<FollowReportResponse, FollowReportError, Options<FollowReportData>> => {
+    const mutationOptions: UseMutationOptions<FollowReportResponse, FollowReportError, Options<FollowReportData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await followReport({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listNoticesQueryKey = (options?: Options<ListNoticesData>) => createQueryKey('listNotices', options);
+
+/**
+ * List the caller's notices
+ *
+ * Returns the notices of the caller, newest first by their last update, in pages, with the number of unread notices. Pass the `nextCursor` of a page as `cursor` to get the following one. Only neighbors with an account have notices.
+ */
+export const listNoticesOptions = (options?: Options<ListNoticesData>) => queryOptions<ListNoticesResponse, ListNoticesError, ListNoticesResponse, ReturnType<typeof listNoticesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listNotices({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listNoticesQueryKey(options)
+});
+
+export const listNoticesInfiniteQueryKey = (options?: Options<ListNoticesData>): QueryKey<Options<ListNoticesData>> => createQueryKey('listNotices', options, true);
+
+/**
+ * List the caller's notices
+ *
+ * Returns the notices of the caller, newest first by their last update, in pages, with the number of unread notices. Pass the `nextCursor` of a page as `cursor` to get the following one. Only neighbors with an account have notices.
+ */
+export const listNoticesInfiniteOptions = (options?: Options<ListNoticesData>) => {
+    const opts = infiniteQueryOptions<ListNoticesResponse, ListNoticesError, InfiniteData<ListNoticesResponse>, QueryKey<Options<ListNoticesData>>, string | Pick<QueryKey<Options<ListNoticesData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListNoticesData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listNotices({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listNoticesInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Mark a notice read
+ *
+ * Marks one of the caller's notices read. Marking a read notice changes nothing. A notice of another neighbor answers 404.
+ */
+export const markNoticeReadMutation = (options?: Partial<Options<MarkNoticeReadData>>): UseMutationOptions<MarkNoticeReadResponse, MarkNoticeReadError, Options<MarkNoticeReadData>> => {
+    const mutationOptions: UseMutationOptions<MarkNoticeReadResponse, MarkNoticeReadError, Options<MarkNoticeReadData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await markNoticeRead({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getNotificationSettingsQueryKey = (options?: Options<GetNotificationSettingsData>) => createQueryKey('getNotificationSettings', options);
+
+/**
+ * Get the caller's notification settings
+ *
+ * Returns the notification settings of the caller's account, with "Mi zona" and the public key web push needs (null when web push is not configured on the server).
+ */
+export const getNotificationSettingsOptions = (options?: Options<GetNotificationSettingsData>) => queryOptions<GetNotificationSettingsResponse, GetNotificationSettingsError, GetNotificationSettingsResponse, ReturnType<typeof getNotificationSettingsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getNotificationSettings({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getNotificationSettingsQueryKey(options)
+});
+
+/**
+ * Update the caller's notification settings
+ *
+ * Changes the settings sent in the body and leaves the others as they are. At least one must be sent.
+ */
+export const updateNotificationSettingsMutation = (options?: Partial<Options<UpdateNotificationSettingsData>>): UseMutationOptions<UpdateNotificationSettingsResponse, UpdateNotificationSettingsError, Options<UpdateNotificationSettingsData>> => {
+    const mutationOptions: UseMutationOptions<UpdateNotificationSettingsResponse, UpdateNotificationSettingsError, Options<UpdateNotificationSettingsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateNotificationSettings({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Remove "Mi zona"
+ *
+ * Removes the saved point. Removing it when there is none changes nothing.
+ */
+export const clearZoneMutation = (options?: Partial<Options<ClearZoneData>>): UseMutationOptions<ClearZoneResponse, ClearZoneError, Options<ClearZoneData>> => {
+    const mutationOptions: UseMutationOptions<ClearZoneResponse, ClearZoneError, Options<ClearZoneData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await clearZone({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Set "Mi zona"
+ *
+ * Saves the point used to notify about new reports near it (about 300 m).
+ */
+export const setZoneMutation = (options?: Partial<Options<SetZoneData>>): UseMutationOptions<SetZoneResponse, SetZoneError, Options<SetZoneData>> => {
+    const mutationOptions: UseMutationOptions<SetZoneResponse, SetZoneError, Options<SetZoneData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await setZone({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Remove a browser from web notifications
+ *
+ * Removes the caller's subscription for the endpoint. Removing one that does not exist changes nothing.
+ */
+export const removePushSubscriptionMutation = (options?: Partial<Options<RemovePushSubscriptionData>>): UseMutationOptions<RemovePushSubscriptionResponse, RemovePushSubscriptionError, Options<RemovePushSubscriptionData>> => {
+    const mutationOptions: UseMutationOptions<RemovePushSubscriptionResponse, RemovePushSubscriptionError, Options<RemovePushSubscriptionData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await removePushSubscription({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Register a browser for web notifications
+ *
+ * Stores the web push subscription of the caller's browser. An endpoint already stored for another neighbor moves to the caller.
+ */
+export const addPushSubscriptionMutation = (options?: Partial<Options<AddPushSubscriptionData>>): UseMutationOptions<AddPushSubscriptionResponse, AddPushSubscriptionError, Options<AddPushSubscriptionData>> => {
+    const mutationOptions: UseMutationOptions<AddPushSubscriptionResponse, AddPushSubscriptionError, Options<AddPushSubscriptionData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await addPushSubscription({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Stop notice emails from an email link
+ *
+ * Turns "Avisos por correo" off for the account the token was issued to, without signing in. Public: the signed token is the credential. It also serves the one-click unsubscribe of mail apps (RFC 8058), so any body is ignored. It never reveals the email or the user id.
+ */
+export const unsubscribeEmailMutation = (options?: Partial<Options<UnsubscribeEmailData>>): UseMutationOptions<UnsubscribeEmailResponse, UnsubscribeEmailError, Options<UnsubscribeEmailData>> => {
+    const mutationOptions: UseMutationOptions<UnsubscribeEmailResponse, UnsubscribeEmailError, Options<UnsubscribeEmailData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await unsubscribeEmail({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
 };

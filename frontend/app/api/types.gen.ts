@@ -233,6 +233,10 @@ export type Report = {
      */
     commentCount: number;
     support: SupportState;
+    /**
+     * Whether the caller follows the report.
+     */
+    following: boolean;
 };
 
 export type ReportSupport = {
@@ -334,6 +338,96 @@ export type ThreadPage = {
      * Cursor of the next page; null on the last page.
      */
     nextCursor: string | null;
+};
+
+export type NoticeReport = {
+    id: string;
+    title: string;
+    /**
+     * Label of the report category, in Spanish.
+     */
+    category: string;
+    /**
+     * Whether the caller published the report.
+     */
+    mine: boolean;
+};
+
+export type Notice = {
+    id: string;
+    kind: 'aporte' | 'status' | 'comments' | 'support' | 'nearby';
+    report: NoticeReport;
+    /**
+     * Comments grouped in the notice (`comments`), or the affected count of the report (`support`); 1 for the other kinds.
+     */
+    count: number;
+    /**
+     * The new status (`status`); null for the other kinds.
+     */
+    status: ReportStatus | null;
+    /**
+     * Public name of the author of the aporte (`aporte`); null for the other kinds and when the author gave no name.
+     */
+    authorName: string | null;
+    /**
+     * Meters from «Mi zona» to the report when the notice was created (`nearby`); null for the other kinds.
+     */
+    distanceMeters: number | null;
+    createdAt: string;
+    updatedAt: string;
+    read: boolean;
+};
+
+export type NoticePage = {
+    items: Array<Notice>;
+    /**
+     * Unread notices of the caller, in all pages.
+     */
+    unreadCount: number;
+    /**
+     * Cursor of the next page; null on the last page.
+     */
+    nextCursor: string | null;
+};
+
+export type NotificationSettings = {
+    emailEnabled: boolean;
+    webPushEnabled: boolean;
+    /**
+     * Whether the first-follow dialog already got an answer.
+     */
+    webPushAsked: boolean;
+    nearbyEnabled: boolean;
+    /**
+     * "Mi zona"; null when not set.
+     */
+    zone: Location | null;
+    /**
+     * Whether the account has a confirmed email.
+     */
+    hasEmail: boolean;
+    /**
+     * Public VAPID key; null when web push is not configured.
+     */
+    webPushKey: string | null;
+};
+
+export type NotificationSettingsUpdate = {
+    emailEnabled?: boolean;
+    webPushEnabled?: boolean;
+    webPushAsked?: boolean;
+    nearbyEnabled?: boolean;
+};
+
+export type PushSubscription = {
+    /**
+     * HTTPS URL of the push service for this browser.
+     */
+    endpoint: string;
+    keys: {
+        p256dh: string;
+        auth: string;
+    };
 };
 
 /**
@@ -1035,3 +1129,376 @@ export type ListReportThreadResponses = {
 };
 
 export type ListReportThreadResponse = ListReportThreadResponses[keyof ListReportThreadResponses];
+
+export type UnfollowReportData = {
+    body?: never;
+    path: {
+        /**
+         * Id of the report (a UUID). It is a plain string so that a malformed id answers 404 like an unknown one.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/reports/{id}/follow';
+};
+
+export type UnfollowReportErrors = {
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The resource does not exist.
+     */
+    404: string;
+};
+
+export type UnfollowReportError = UnfollowReportErrors[keyof UnfollowReportErrors];
+
+export type UnfollowReportResponses = {
+    /**
+     * The caller does not follow the report.
+     */
+    204: void;
+};
+
+export type UnfollowReportResponse = UnfollowReportResponses[keyof UnfollowReportResponses];
+
+export type FollowReportData = {
+    body?: never;
+    path: {
+        /**
+         * Id of the report (a UUID). It is a plain string so that a malformed id answers 404 like an unknown one.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/reports/{id}/follow';
+};
+
+export type FollowReportErrors = {
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The resource does not exist.
+     */
+    404: string;
+};
+
+export type FollowReportError = FollowReportErrors[keyof FollowReportErrors];
+
+export type FollowReportResponses = {
+    /**
+     * The caller follows the report.
+     */
+    204: void;
+};
+
+export type FollowReportResponse = FollowReportResponses[keyof FollowReportResponses];
+
+export type ListNoticesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Opaque cursor of the page to get, as returned in `nextCursor`.
+         */
+        cursor?: string;
+        /**
+         * Maximum number of notices in the page.
+         */
+        limit?: number;
+    };
+    url: '/me/notices';
+};
+
+export type ListNoticesErrors = {
+    /**
+     * The cursor is not one the API issued, or the limit is out of range.
+     */
+    400: string;
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The caller has a guest session; only accounts have notices and settings.
+     */
+    403: string;
+};
+
+export type ListNoticesError = ListNoticesErrors[keyof ListNoticesErrors];
+
+export type ListNoticesResponses = {
+    /**
+     * A page of notices, possibly empty.
+     */
+    200: NoticePage;
+};
+
+export type ListNoticesResponse = ListNoticesResponses[keyof ListNoticesResponses];
+
+export type MarkNoticeReadData = {
+    body?: never;
+    path: {
+        /**
+         * Id of the notice (a UUID). It is a plain string so that a malformed id answers 404 like an unknown one.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/me/notices/{id}/read';
+};
+
+export type MarkNoticeReadErrors = {
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The caller has a guest session; only accounts have notices and settings.
+     */
+    403: string;
+    /**
+     * The resource does not exist.
+     */
+    404: string;
+};
+
+export type MarkNoticeReadError = MarkNoticeReadErrors[keyof MarkNoticeReadErrors];
+
+export type MarkNoticeReadResponses = {
+    /**
+     * The notice is read.
+     */
+    204: void;
+};
+
+export type MarkNoticeReadResponse = MarkNoticeReadResponses[keyof MarkNoticeReadResponses];
+
+export type GetNotificationSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/notification-settings';
+};
+
+export type GetNotificationSettingsErrors = {
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The caller has a guest session; only accounts have notices and settings.
+     */
+    403: string;
+};
+
+export type GetNotificationSettingsError = GetNotificationSettingsErrors[keyof GetNotificationSettingsErrors];
+
+export type GetNotificationSettingsResponses = {
+    /**
+     * The settings.
+     */
+    200: NotificationSettings;
+};
+
+export type GetNotificationSettingsResponse = GetNotificationSettingsResponses[keyof GetNotificationSettingsResponses];
+
+export type UpdateNotificationSettingsData = {
+    body: NotificationSettingsUpdate;
+    path?: never;
+    query?: never;
+    url: '/me/notification-settings';
+};
+
+export type UpdateNotificationSettingsErrors = {
+    /**
+     * The body is malformed or changes nothing.
+     */
+    400: string;
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The caller has a guest session; only accounts have notices and settings.
+     */
+    403: string;
+};
+
+export type UpdateNotificationSettingsError = UpdateNotificationSettingsErrors[keyof UpdateNotificationSettingsErrors];
+
+export type UpdateNotificationSettingsResponses = {
+    /**
+     * The settings after the change.
+     */
+    200: NotificationSettings;
+};
+
+export type UpdateNotificationSettingsResponse = UpdateNotificationSettingsResponses[keyof UpdateNotificationSettingsResponses];
+
+export type ClearZoneData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/zone';
+};
+
+export type ClearZoneErrors = {
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The caller has a guest session; only accounts have notices and settings.
+     */
+    403: string;
+};
+
+export type ClearZoneError = ClearZoneErrors[keyof ClearZoneErrors];
+
+export type ClearZoneResponses = {
+    /**
+     * The caller has no Mi zona.
+     */
+    204: void;
+};
+
+export type ClearZoneResponse = ClearZoneResponses[keyof ClearZoneResponses];
+
+export type SetZoneData = {
+    body: Location;
+    path?: never;
+    query?: never;
+    url: '/me/zone';
+};
+
+export type SetZoneErrors = {
+    /**
+     * The body is malformed or the coordinates are out of range.
+     */
+    400: string;
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The caller has a guest session; only accounts have notices and settings.
+     */
+    403: string;
+};
+
+export type SetZoneError = SetZoneErrors[keyof SetZoneErrors];
+
+export type SetZoneResponses = {
+    /**
+     * Mi zona is saved.
+     */
+    204: void;
+};
+
+export type SetZoneResponse = SetZoneResponses[keyof SetZoneResponses];
+
+export type RemovePushSubscriptionData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Endpoint of the subscription to remove.
+         */
+        endpoint: string;
+    };
+    url: '/me/push-subscriptions';
+};
+
+export type RemovePushSubscriptionErrors = {
+    /**
+     * The endpoint is missing or too long.
+     */
+    400: string;
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The caller has a guest session; only accounts have notices and settings.
+     */
+    403: string;
+};
+
+export type RemovePushSubscriptionError = RemovePushSubscriptionErrors[keyof RemovePushSubscriptionErrors];
+
+export type RemovePushSubscriptionResponses = {
+    /**
+     * The browser has no subscription for the caller.
+     */
+    204: void;
+};
+
+export type RemovePushSubscriptionResponse = RemovePushSubscriptionResponses[keyof RemovePushSubscriptionResponses];
+
+export type AddPushSubscriptionData = {
+    body: PushSubscription;
+    path?: never;
+    query?: never;
+    url: '/me/push-subscriptions';
+};
+
+export type AddPushSubscriptionErrors = {
+    /**
+     * The subscription is malformed.
+     */
+    400: string;
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The caller has a guest session; only accounts have notices and settings.
+     */
+    403: string;
+};
+
+export type AddPushSubscriptionError = AddPushSubscriptionErrors[keyof AddPushSubscriptionErrors];
+
+export type AddPushSubscriptionResponses = {
+    /**
+     * The subscription is stored.
+     */
+    204: void;
+};
+
+export type AddPushSubscriptionResponse = AddPushSubscriptionResponses[keyof AddPushSubscriptionResponses];
+
+export type UnsubscribeEmailData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The token of the link in the email.
+         */
+        token: string;
+    };
+    url: '/email/unsubscribe';
+};
+
+export type UnsubscribeEmailErrors = {
+    /**
+     * The token is missing, malformed or was not issued by the API.
+     */
+    400: string;
+};
+
+export type UnsubscribeEmailError = UnsubscribeEmailErrors[keyof UnsubscribeEmailErrors];
+
+export type UnsubscribeEmailResponses = {
+    /**
+     * Notice emails are off for that account.
+     */
+    204: void;
+};
+
+export type UnsubscribeEmailResponse = UnsubscribeEmailResponses[keyof UnsubscribeEmailResponses];

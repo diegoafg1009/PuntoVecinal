@@ -108,6 +108,7 @@ type Report struct {
 	CommentCount      int  // number of comments
 	IsAuthor          bool // the caller published the report
 	Supported         bool // the caller marked "También me afecta"
+	Following         bool // the caller follows the report
 }
 
 // Photo is a stored photo of a report; Position starts at 1.

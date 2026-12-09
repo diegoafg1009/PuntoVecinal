@@ -18,11 +18,20 @@ type Config struct {
 	Supabase Supabase
 	S3       S3
 	Voyage   Voyage
+	SMTP     SMTP
+	WebPush  WebPush
+	Email    Email
 }
 
 type App struct {
 	Env  string
 	Port int
+	// PublicURL is where neighbors open the web app; links in emails and
+	// notifications point to it.
+	PublicURL string
+	// APIPublicURL is where mail apps reach this API (the one-click
+	// unsubscribe of notice emails).
+	APIPublicURL string
 }
 
 type Database struct {
@@ -61,6 +70,36 @@ type Voyage struct {
 	APIKey string
 }
 
+// SMTP holds the settings of the server notice emails go through (the local
+// Supabase inbox in development, a transactional provider in production). An
+// empty Host disables emails.
+type SMTP struct {
+	Host     string
+	Port     int
+	Username string
+	Password string
+	From     string
+}
+
+// Configured tells whether emails can be sent.
+func (s SMTP) Configured() bool { return s.Host != "" }
+
+// WebPush holds the VAPID keys for web notifications. Empty keys disable them.
+type WebPush struct {
+	PublicKey  string
+	PrivateKey string
+	// Subject is a mailto: or https: contact the push services can reach.
+	Subject string
+}
+
+// Configured tells whether web notifications can be sent.
+func (w WebPush) Configured() bool { return w.PublicKey != "" && w.PrivateKey != "" }
+
+type Email struct {
+	// UnsubscribeSecret signs the unsubscribe links of notice emails.
+	UnsubscribeSecret string
+}
+
 // Load reads the configuration. Real environment variables take precedence
 // over the values in the .env file, which is optional.
 func Load() (Config, error) {
@@ -85,6 +124,8 @@ func Load() (Config, error) {
 	defaults := map[string]any{
 		"app.env":                  "development",
 		"app.port":                 8080,
+		"app.publicurl":            "",
+		"app.apipublicurl":         "",
 		"database.url":             "",
 		"database.transactionpool": false,
 		"database.maxconns":        0,
@@ -102,11 +143,23 @@ func Load() (Config, error) {
 		"s3.secretkey":             "",
 		"s3.forcepathstyle":        false,
 		"voyage.apikey":            "",
+		"smtp.host":                "",
+		"smtp.port":                587,
+		"smtp.username":            "",
+		"smtp.password":            "",
+		"smtp.from":                "",
+		"webpush.publickey":        "",
+		"webpush.privatekey":       "",
+		"webpush.subject":          "",
+		"email.unsubscribesecret":  "",
 	}
 	for k, d := range defaults {
 		envName := strings.ReplaceAll(k, ".", "_")
-		if k == "app.port" {
+		switch k {
+		case "app.port":
 			envName = "port"
+		case "app.apipublicurl":
+			envName = "api_publicurl"
 		}
 		if file.IsSet(envName) {
 			d = file.Get(envName)
@@ -117,6 +170,9 @@ func Load() (Config, error) {
 	// The platform convention is a bare PORT rather than APP_PORT.
 	if err := v.BindEnv("app.port", "PORT"); err != nil {
 		return Config{}, fmt.Errorf("bind PORT: %w", err)
+	}
+	if err := v.BindEnv("app.apipublicurl", "API_PUBLICURL"); err != nil {
+		return Config{}, fmt.Errorf("bind API_PUBLICURL: %w", err)
 	}
 
 	var cfg Config
@@ -141,6 +197,15 @@ func (c Config) validate() error {
 	}
 	if c.Supabase.JWKSURL == "" {
 		return errors.New("SUPABASE_JWKSURL is required")
+	}
+	if c.SMTP.Configured() {
+		if c.SMTP.Port < 1 || c.SMTP.Port > 65535 {
+			return fmt.Errorf("invalid SMTP_PORT: %d", c.SMTP.Port)
+		}
+		// Without the secret the unsubscribe links of the emails cannot be signed.
+		if c.Email.UnsubscribeSecret == "" {
+			return errors.New("EMAIL_UNSUBSCRIBESECRET is required when SMTP_HOST is set")
+		}
 	}
 	for _, setting := range []struct{ name, value string }{
 		{"S3_ENDPOINT", c.S3.Endpoint},

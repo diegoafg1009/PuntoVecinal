@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useQuery } from '@tanstack/vue-query'
-import { getReport } from '~/api'
+import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { getReport, markNoticeRead } from '~/api'
 import { getReportQueryKey } from '~/api/@tanstack/vue-query.gen'
 
 definePageMeta({ ownTopBarOnMobile: true })
@@ -19,6 +19,20 @@ onMounted(() => {
   pendingInvite.value = null
 })
 const inviteTitle = computed(() => invite.value === 'joined' ? 'Guarda tu seguimiento' : 'Guarda tu reporte')
+
+// Opening a report from Avisos (or from a push) brings `?notice=<id>`: mark it read and drop the query.
+const queryClient = useQueryClient()
+onMounted(async () => {
+  const noticeId = route.query.notice
+  if (typeof noticeId !== 'string' || !session.isAccount) return
+  await router.replace({ query: { ...route.query, notice: undefined } })
+  try {
+    await markNoticeRead({ path: { id: noticeId }, throwOnError: true })
+    queryClient.invalidateQueries({ queryKey: [{ _id: 'listNotices' }] })
+  } catch {
+    // The notice stays unread; it can be opened again from Avisos.
+  }
+})
 
 class ReportNotFoundError extends Error {}
 
@@ -166,6 +180,7 @@ const location = computed({
 
       <div class="flex flex-wrap items-center gap-2">
         <ReportSupportButton :report="report" />
+        <ReportFollowButton v-if="session.isAccount" :report="report" />
         <UButton
           label="Aportar"
           icon="i-lucide-plus"

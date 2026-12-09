@@ -29,6 +29,9 @@ type Querier interface {
 	DeleteDuplicateGuestSupports(ctx context.Context, arg DeleteDuplicateGuestSupportsParams) error
 	MoveReportComments(ctx context.Context, arg MoveReportCommentsParams) error
 	MoveReportContributions(ctx context.Context, arg MoveReportContributionsParams) error
+	// The guest's follows go to the account in one statement; follows the account
+	// already has are kept as they are, so nobody follows a report twice.
+	MoveReportFollows(ctx context.Context, arg MoveReportFollowsParams) error
 	MoveReportSupports(ctx context.Context, arg MoveReportSupportsParams) error
 	MoveReports(ctx context.Context, arg MoveReportsParams) error
 }

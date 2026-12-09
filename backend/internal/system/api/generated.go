@@ -279,16 +279,18 @@ func (sh *strictHandler) GetHealthz(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"dFM9c+M4DP0rHNQ6S5fMNerS5M7XnOeS2S0yLmAKljgRQS4BZeNk9N93KMvx53YCoAc8Pjx8gg0+BiZW",
-	"gfoThOyQnO6ebEeeptSGMFF6GLQ7Ro8heVSo4d/vz1BAQ2KTi+oCQw1PQ8QNChm0lkSMhlfiwmxT8AbZ",
-	"IAfe+TCICcmgSdQ6UUrUGCERF3gBBcg0H+p5HhSgu5jjTjXCOI4FON6GzOh8+MNqabYhGe3IrAbWYL6R",
-	"dYy9sU7dB7FJFENSx62JPeo2JJ8HqtM+9z/HPKyWUMAbJdl3rxZ/LioYCwiRGKODGu4X1eIeCoio3aRX",
-	"aVGpDclN8o0FlB1hr91HLrak15z/Jx0Si7mrKvOzI57I54dYzHTRdlOmQZ10zXRDpIQZvmyghr9J/5ln",
-	"FJBIYmDZL++uqq7nPc/tneTuzc5oMELpjUyiHwOJyiK/8a/qPmNtYCWeaCu9axl7dJyjaUeYv+gdfZzk",
-	"O3A0A+Mbuh43PR2XJ5oct/v1XVP6wjo5hS8g/34wJtQv6wJk8B7TbtIOG8fZZrYj+5pnYStQv4DsRMnD",
-	"OqNLT/MuPJVtfuIfmpBlS0l+Wyhtj84fy3vjHP6/GZUe40VGCJPtLpPOux7TRfbTNeONVGmD9/OB3qix",
-	"JrcZso43f5Ah5uhWSbu8/lw5F/j85l/W4/pL1Usr/XfwIfaGuInBcXZPAYzT+c5LGItL4LIhVqc7E7aT",
-	"uS32PaUTJObh17hH907NfMPmeGknwGPyBnw1bHonXb5+5Gayf/5mcm23CWlufNpuzsC4Hn8NAA==",
+	"dFRNc+M2DP0rHJwVy91ML77lsm16aaa70x4yPkAUbHGWBFkCSuJk9N87ZOS1/NGb8KCHz0d8gI0hRSZW",
+	"gc0HCNkxOz18swMFqlBHmCk/jDqcrK8xB1TYwB//fIcGehKbXVIXGTbwbUzYoZBBa0nEaPxB3JhdjsEg",
+	"G+TIhxBHMTEbNJn2TpQy9UZIxEVeQQNS88NmzgcN6CEVe1BNME1TA453sVR0nvzh6dHsYjY6kHkaWaP5",
+	"m6xj9MY6de/EJlOKWR3vTfKou5hDSahOfYl/znl4eoQGXijLZ/T16pfVGqYGYiLG5GAD96v16h4aSKhD",
+	"nVdrUWkfs6vjmxpoKaDz7cgydqXUjmZ8IPQ6vBfSnvS6l79Ix8xivqzX5nUgrk2VBi2WNtAOFelR67xL",
+	"GzFRxkJ/7GEDv5H+PudoIJOkyPK51C/r9XW+73N4JyV6fzAajVB+IZPp35FEZVV6/3V9X7g2shLXspXe",
+	"tE0eHRer7g7LF71hSHWsxxrNyPiCzmPn6bRU0ex4/7nW65J+cp0s6Ssovx8FC5vnbQMyhoD5UGeHveMi",
+	"PzuQ/VFy4V5g8wxyEKUA28Juw3EXgdp9afFOM7LsKMv/Olrr0YWTm6M6S3IFtB+un9oyyXPXztm6ojsh",
+	"LTpcMNMow90skzqChe9TtwvgPfKx+nPfbLUB0wUihNkOl6ALzmO+QEvxN6DWxhDma3HDx5pdNy4rP/th",
+	"F72Pr7c8MqZi3XLpcJzh+b7PT9Pzdtr+XPKlsv88Pgv0hrhP0XERcwOM9crMmpiaS+JjT6xODybu6luz",
+	"6D3lBRNL8mveV/dG/XxqzOkgLIgn8Ab9aey8k6EcKeS+vsbyzeT2QxfzHHgZbkZulVJnXujzP42ZBdqY",
+	"pRzNUY415St1pqhxkWJmwbSd/hsA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

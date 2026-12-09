@@ -5,6 +5,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // The callback screen decides for itself, whatever the session.
   if (to.path === '/auth/callback') return
 
+  // The link in an email works without a session.
+  if (to.path === '/unsubscribe') return
+
   if (!session.isAuthenticated && to.path !== '/welcome' && to.path !== '/login') {
     return navigateTo('/welcome')
   }

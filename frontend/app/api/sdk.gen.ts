@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ClaimGuestTransferData, ClaimGuestTransferErrors, ClaimGuestTransferResponses, CreateGuestTransferData, CreateGuestTransferErrors, CreateGuestTransferResponses, CreateReportCommentData, CreateReportCommentErrors, CreateReportCommentResponses, CreateReportContributionData, CreateReportContributionErrors, CreateReportContributionResponses, CreateReportData, CreateReportErrors, CreateReportResponses, FindSimilarReportsData, FindSimilarReportsErrors, FindSimilarReportsResponses, GetHealthzData, GetHealthzErrors, GetHealthzResponses, GetMeData, GetMeErrors, GetMeResponses, GetReportData, GetReportErrors, GetReportMapData, GetReportMapErrors, GetReportMapResponses, GetReportResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListMyReportsData, ListMyReportsErrors, ListMyReportsResponses, ListReportContributionsData, ListReportContributionsErrors, ListReportContributionsResponses, ListReportsData, ListReportsErrors, ListReportsResponses, ListReportThreadData, ListReportThreadErrors, ListReportThreadResponses, SearchReportsData, SearchReportsErrors, SearchReportsResponses, SupportReportData, SupportReportErrors, SupportReportResponses, UnsupportReportData, UnsupportReportErrors, UnsupportReportResponses } from './types.gen';
+import type { AddPushSubscriptionData, AddPushSubscriptionErrors, AddPushSubscriptionResponses, ClaimGuestTransferData, ClaimGuestTransferErrors, ClaimGuestTransferResponses, ClearZoneData, ClearZoneErrors, ClearZoneResponses, CreateGuestTransferData, CreateGuestTransferErrors, CreateGuestTransferResponses, CreateReportCommentData, CreateReportCommentErrors, CreateReportCommentResponses, CreateReportContributionData, CreateReportContributionErrors, CreateReportContributionResponses, CreateReportData, CreateReportErrors, CreateReportResponses, FindSimilarReportsData, FindSimilarReportsErrors, FindSimilarReportsResponses, FollowReportData, FollowReportErrors, FollowReportResponses, GetHealthzData, GetHealthzErrors, GetHealthzResponses, GetMeData, GetMeErrors, GetMeResponses, GetNotificationSettingsData, GetNotificationSettingsErrors, GetNotificationSettingsResponses, GetReportData, GetReportErrors, GetReportMapData, GetReportMapErrors, GetReportMapResponses, GetReportResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListMyReportsData, ListMyReportsErrors, ListMyReportsResponses, ListNoticesData, ListNoticesErrors, ListNoticesResponses, ListReportContributionsData, ListReportContributionsErrors, ListReportContributionsResponses, ListReportsData, ListReportsErrors, ListReportsResponses, ListReportThreadData, ListReportThreadErrors, ListReportThreadResponses, MarkNoticeReadData, MarkNoticeReadErrors, MarkNoticeReadResponses, RemovePushSubscriptionData, RemovePushSubscriptionErrors, RemovePushSubscriptionResponses, SearchReportsData, SearchReportsErrors, SearchReportsResponses, SetZoneData, SetZoneErrors, SetZoneResponses, SupportReportData, SupportReportErrors, SupportReportResponses, UnfollowReportData, UnfollowReportErrors, UnfollowReportResponses, UnsubscribeEmailData, UnsubscribeEmailErrors, UnsubscribeEmailResponses, UnsupportReportData, UnsupportReportErrors, UnsupportReportResponses, UpdateNotificationSettingsData, UpdateNotificationSettingsErrors, UpdateNotificationSettingsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -233,3 +233,132 @@ export const listReportThread = <ThrowOnError extends boolean = false>(options: 
     url: '/reports/{id}/thread',
     ...options
 });
+
+/**
+ * Unfollow a report
+ *
+ * Stops the caller from following the report. Unfollowing a report that was not followed changes nothing.
+ */
+export const unfollowReport = <ThrowOnError extends boolean = false>(options: Options<UnfollowReportData, ThrowOnError>): RequestResult<UnfollowReportResponses, UnfollowReportErrors, ThrowOnError> => (options.client ?? client).delete<UnfollowReportResponses, UnfollowReportErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/reports/{id}/follow',
+    ...options
+});
+
+/**
+ * Follow a report
+ *
+ * Makes the caller follow the report, so that its news create notices for them. Following twice changes nothing. Publishing, marking "También me afecta" and adding an aporte follow a report on their own.
+ */
+export const followReport = <ThrowOnError extends boolean = false>(options: Options<FollowReportData, ThrowOnError>): RequestResult<FollowReportResponses, FollowReportErrors, ThrowOnError> => (options.client ?? client).put<FollowReportResponses, FollowReportErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/reports/{id}/follow',
+    ...options
+});
+
+/**
+ * List the caller's notices
+ *
+ * Returns the notices of the caller, newest first by their last update, in pages, with the number of unread notices. Pass the `nextCursor` of a page as `cursor` to get the following one. Only neighbors with an account have notices.
+ */
+export const listNotices = <ThrowOnError extends boolean = false>(options?: Options<ListNoticesData, ThrowOnError>): RequestResult<ListNoticesResponses, ListNoticesErrors, ThrowOnError> => (options?.client ?? client).get<ListNoticesResponses, ListNoticesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/notices',
+    ...options
+});
+
+/**
+ * Mark a notice read
+ *
+ * Marks one of the caller's notices read. Marking a read notice changes nothing. A notice of another neighbor answers 404.
+ */
+export const markNoticeRead = <ThrowOnError extends boolean = false>(options: Options<MarkNoticeReadData, ThrowOnError>): RequestResult<MarkNoticeReadResponses, MarkNoticeReadErrors, ThrowOnError> => (options.client ?? client).post<MarkNoticeReadResponses, MarkNoticeReadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/notices/{id}/read',
+    ...options
+});
+
+/**
+ * Get the caller's notification settings
+ *
+ * Returns the notification settings of the caller's account, with "Mi zona" and the public key web push needs (null when web push is not configured on the server).
+ */
+export const getNotificationSettings = <ThrowOnError extends boolean = false>(options?: Options<GetNotificationSettingsData, ThrowOnError>): RequestResult<GetNotificationSettingsResponses, GetNotificationSettingsErrors, ThrowOnError> => (options?.client ?? client).get<GetNotificationSettingsResponses, GetNotificationSettingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/notification-settings',
+    ...options
+});
+
+/**
+ * Update the caller's notification settings
+ *
+ * Changes the settings sent in the body and leaves the others as they are. At least one must be sent.
+ */
+export const updateNotificationSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateNotificationSettingsData, ThrowOnError>): RequestResult<UpdateNotificationSettingsResponses, UpdateNotificationSettingsErrors, ThrowOnError> => (options.client ?? client).patch<UpdateNotificationSettingsResponses, UpdateNotificationSettingsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/notification-settings',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove "Mi zona"
+ *
+ * Removes the saved point. Removing it when there is none changes nothing.
+ */
+export const clearZone = <ThrowOnError extends boolean = false>(options?: Options<ClearZoneData, ThrowOnError>): RequestResult<ClearZoneResponses, ClearZoneErrors, ThrowOnError> => (options?.client ?? client).delete<ClearZoneResponses, ClearZoneErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/zone',
+    ...options
+});
+
+/**
+ * Set "Mi zona"
+ *
+ * Saves the point used to notify about new reports near it (about 300 m).
+ */
+export const setZone = <ThrowOnError extends boolean = false>(options: Options<SetZoneData, ThrowOnError>): RequestResult<SetZoneResponses, SetZoneErrors, ThrowOnError> => (options.client ?? client).put<SetZoneResponses, SetZoneErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/zone',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove a browser from web notifications
+ *
+ * Removes the caller's subscription for the endpoint. Removing one that does not exist changes nothing.
+ */
+export const removePushSubscription = <ThrowOnError extends boolean = false>(options: Options<RemovePushSubscriptionData, ThrowOnError>): RequestResult<RemovePushSubscriptionResponses, RemovePushSubscriptionErrors, ThrowOnError> => (options.client ?? client).delete<RemovePushSubscriptionResponses, RemovePushSubscriptionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/push-subscriptions',
+    ...options
+});
+
+/**
+ * Register a browser for web notifications
+ *
+ * Stores the web push subscription of the caller's browser. An endpoint already stored for another neighbor moves to the caller.
+ */
+export const addPushSubscription = <ThrowOnError extends boolean = false>(options: Options<AddPushSubscriptionData, ThrowOnError>): RequestResult<AddPushSubscriptionResponses, AddPushSubscriptionErrors, ThrowOnError> => (options.client ?? client).put<AddPushSubscriptionResponses, AddPushSubscriptionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/push-subscriptions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Stop notice emails from an email link
+ *
+ * Turns "Avisos por correo" off for the account the token was issued to, without signing in. Public: the signed token is the credential. It also serves the one-click unsubscribe of mail apps (RFC 8058), so any body is ignored. It never reveals the email or the user id.
+ */
+export const unsubscribeEmail = <ThrowOnError extends boolean = false>(options: Options<UnsubscribeEmailData, ThrowOnError>): RequestResult<UnsubscribeEmailResponses, UnsubscribeEmailErrors, ThrowOnError> => (options.client ?? client).post<UnsubscribeEmailResponses, UnsubscribeEmailErrors, ThrowOnError>({ url: '/email/unsubscribe', ...options });
