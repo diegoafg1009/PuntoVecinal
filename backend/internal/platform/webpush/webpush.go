@@ -71,7 +71,7 @@ func (c *Client) Send(ctx context.Context, sub Subscription, payload []byte) err
 	if err != nil {
 		return fmt.Errorf("send push: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
 
 	switch {
