@@ -68,7 +68,7 @@ async function saveName() {
   saving.value = true
   saveError.value = ''
   try {
-    await session.saveAccountName(state.name)
+    await session.saveName(state.name)
     await enterApp()
   } catch {
     saveError.value = 'No pudimos guardar tu nombre. Inténtalo de nuevo.'

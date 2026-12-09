@@ -301,3 +301,21 @@ WHERE report_id = @report_id
   )
 ORDER BY created_at ASC, id ASC
 LIMIT @row_limit;
+
+-- name: ListMyReports :many
+-- One page of the reports an author published, newest first, continuing after
+-- the (created_at, id) key when one is given. Only what Perfil shows: never
+-- selects author_id nor author_name.
+SELECT id, title, status, created_at
+FROM reports
+WHERE author_id = @author_id
+  AND (
+    sqlc.narg('after_created_at')::timestamptz IS NULL
+    OR (created_at, id) < (sqlc.narg('after_created_at')::timestamptz, sqlc.narg('after_id')::uuid)
+  )
+ORDER BY created_at DESC, id DESC
+LIMIT @row_limit;
+
+-- name: CountMyReports :one
+-- How many reports an author published.
+SELECT count(*)::int AS total FROM reports WHERE author_id = @author_id;

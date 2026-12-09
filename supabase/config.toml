@@ -224,7 +224,9 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# Must stay on: when off, an email linked to a guest session is set at once, without the
+# confirmation link, so a guest could take an address they do not own (HU-21).
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
@@ -254,6 +256,12 @@ content_path = "./supabase/templates/magic_link.html"
 [auth.email.template.confirmation]
 subject = "Tu enlace para entrar a Punto Vecinal"
 content_path = "./supabase/templates/magic_link.html"
+
+# Save-account email in Spanish: a guest links an email to their session, which Supabase
+# treats as an email change. The app offers no other email change, so it speaks of saving.
+[auth.email.template.email_change]
+subject = "Guarda tu cuenta de Punto Vecinal"
+content_path = "./supabase/templates/save_account.html"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

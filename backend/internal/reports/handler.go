@@ -110,6 +110,41 @@ func (h *Handler) ListReports(ctx context.Context, req api.ListReportsRequestObj
 	return api.ListReports200JSONResponse(toAPIPage(page)), nil
 }
 
+// ListMyReports implements the listMyReports operation of the contract.
+func (h *Handler) ListMyReports(ctx context.Context, req api.ListMyReportsRequestObject) (api.ListMyReportsResponseObject, error) {
+	caller, err := callerID(ctx)
+	if errors.Is(err, errNoClaims) {
+		return api.ListMyReports401TextResponse("unauthorized"), nil
+	} else if err != nil {
+		return nil, err
+	}
+	in := MyReportsInput{AuthorID: caller}
+	if req.Params.Cursor != nil {
+		in.Cursor = *req.Params.Cursor
+	}
+	if req.Params.Limit != nil {
+		in.Limit = *req.Params.Limit
+	}
+
+	page, err := h.service.ListMyReports(ctx, in)
+	switch {
+	case errors.Is(err, ErrInvalidReport), errors.Is(err, ErrInvalidCursor):
+		return api.ListMyReports400TextResponse(err.Error()), nil
+	case err != nil:
+		return nil, err
+	}
+
+	items := make([]api.MyReport, len(page.Items))
+	for i, r := range page.Items {
+		items[i] = api.MyReport{Id: r.ID, Title: r.Title, Status: api.ReportStatus(r.Status), CreatedAt: r.CreatedAt}
+	}
+	return api.ListMyReports200JSONResponse(api.MyReportPage{
+		Items:      items,
+		Total:      page.Total,
+		NextCursor: optional(page.NextCursor),
+	}), nil
+}
+
 // GetReportMap implements the getReportMap operation of the contract.
 func (h *Handler) GetReportMap(ctx context.Context, req api.GetReportMapRequestObject) (api.GetReportMapResponseObject, error) {
 	var in MapInput

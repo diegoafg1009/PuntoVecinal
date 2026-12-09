@@ -12,7 +12,8 @@ const route = useRoute()
 const router = useRouter()
 
 const form = useTemplateRef('form')
-const state = reactive({ email: '' })
+// «Iniciar sesión» from the save-account card brings the email the neighbor already wrote.
+const state = reactive({ email: typeof route.query.email === 'string' ? route.query.email : '' })
 const sentTo = ref('')
 const sending = ref(false)
 const leavingToGoogle = ref(false)

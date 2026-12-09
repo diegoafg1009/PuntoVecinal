@@ -58,6 +58,10 @@ El plan gratis de [Brevo](https://www.brevo.com) permite unos 300 correos al dí
 5. En **Authentication › Emails › Templates**, en «Magic link» y en «Confirm signup»:
    - asunto: «Tu enlace para entrar a Punto Vecinal»;
    - cuerpo: pegar el contenido de `supabase/templates/magic_link.html`.
+
+   Y en «Change email address» (es el correo para que un invitado guarde su cuenta; necesita que **Authentication › Sign In / Providers › Email › Confirm email** siga activado, si no Supabase guarda el correo sin enviar el enlace):
+   - asunto: «Guarda tu cuenta de Punto Vecinal»;
+   - cuerpo: pegar el contenido de `supabase/templates/save_account.html`.
 6. En **Authentication › Rate Limits**, subir el límite de correos por hora: al activar el SMTP propio, Supabase lo deja en 30.
 
 En local no hace falta nada de esto: los correos usan la misma plantilla y llegan a la bandeja de `http://127.0.0.1:54324`.

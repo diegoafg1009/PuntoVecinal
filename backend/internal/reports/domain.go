@@ -243,3 +243,23 @@ type ContributionParams struct {
 	AfterID  uuid.UUID
 	Limit    int
 }
+
+// MyReport is one of the reports its author published, as Perfil lists it: the
+// title and the status, never the author.
+type MyReport struct {
+	ID        uuid.UUID
+	Title     string
+	Status    string
+	CreatedAt time.Time
+}
+
+// MyReportsParams selects one page of the reports an author published, newest
+// first. The page continues after the (After, AfterID) key when HasAfter is
+// set, and holds at most Limit reports.
+type MyReportsParams struct {
+	AuthorID uuid.UUID
+	HasAfter bool
+	After    time.Time
+	AfterID  uuid.UUID
+	Limit    int
+}

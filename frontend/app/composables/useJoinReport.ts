@@ -22,6 +22,8 @@ class JoinError extends Error {
  */
 export function useJoinReport(reportId: () => string, onJoined?: () => void) {
   const toast = useToast()
+  const session = useSessionStore()
+  const saveAccountInvite = useSaveAccountInvite()
   const queryClient = useQueryClient()
   const errorMessage = ref('')
 
@@ -43,6 +45,7 @@ export function useJoinReport(reportId: () => string, onJoined?: () => void) {
       queryClient.invalidateQueries({ queryKey: getReportQueryKey({ path: { id } }) })
       queryClient.invalidateQueries({ queryKey: listReportContributionsQueryKey({ path: { id } }) })
       onJoined?.()
+      if (session.isAnonymous) saveAccountInvite.value = { reportId: id, kind: 'joined' }
       await navigateTo(`/reports/${id}`, { replace: true })
       toast.add({
         title: 'Te sumaste al reporte',

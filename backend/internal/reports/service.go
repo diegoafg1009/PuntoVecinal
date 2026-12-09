@@ -115,6 +115,11 @@ type Repository interface {
 	// ListContributions returns up to params.Limit aportes of a report, oldest
 	// first, continuing after the key in params.
 	ListContributions(ctx context.Context, params ContributionParams) ([]Contribution, error)
+	// ListMyReports returns up to params.Limit reports of params.AuthorID,
+	// newest first, continuing after the key in params.
+	ListMyReports(ctx context.Context, params MyReportsParams) ([]MyReport, error)
+	// CountMyReports returns how many reports authorID published.
+	CountMyReports(ctx context.Context, authorID uuid.UUID) (int, error)
 
 	BackfillRepository
 }
@@ -975,4 +980,44 @@ func embedWithTimeout(ctx context.Context, embedder Embedder, text string) (pgve
 	ctx, cancel := context.WithTimeout(ctx, backfillEmbedTimeout)
 	defer cancel()
 	return embedder.Embed(ctx, text)
+}
+
+// ListMyReports returns one page of the reports the caller published, newest
+// first, and how many they published in all. The cursor continues right after
+// the last item; it is empty on the last page.
+func (s *Service) ListMyReports(ctx context.Context, in MyReportsInput) (MyReportPageDTO, error) {
+	limit, err := checkPaging(in.Limit, nil, nil)
+	if err != nil {
+		return MyReportPageDTO{}, err
+	}
+
+	// One more than the page, to know whether there is a next page.
+	params := MyReportsParams{AuthorID: in.AuthorID, Limit: limit + 1}
+	if in.Cursor != "" {
+		after, id, err := decodeCursor(in.Cursor)
+		if err != nil {
+			return MyReportPageDTO{}, err
+		}
+		params.HasAfter, params.After, params.AfterID = true, after, id
+	}
+	rows, err := s.repo.ListMyReports(ctx, params)
+	if err != nil {
+		return MyReportPageDTO{}, fmt.Errorf("list my reports: %w", err)
+	}
+	total, err := s.repo.CountMyReports(ctx, in.AuthorID)
+	if err != nil {
+		return MyReportPageDTO{}, fmt.Errorf("count my reports: %w", err)
+	}
+
+	page := MyReportPageDTO{Total: total}
+	if len(rows) > limit {
+		rows = rows[:limit]
+		last := rows[limit-1]
+		page.NextCursor = encodeCursor(last.CreatedAt, last.ID)
+	}
+	page.Items = make([]MyReportDTO, len(rows))
+	for i, r := range rows {
+		page.Items[i] = MyReportDTO{ID: r.ID, Title: r.Title, Status: r.Status, CreatedAt: r.CreatedAt}
+	}
+	return page, nil
 }

@@ -18,6 +18,7 @@ const RULES = [
 const draft = useReportDraftStore()
 const session = useSessionStore()
 const toast = useToast()
+const saveAccountInvite = useSaveAccountInvite()
 const queryClient = useQueryClient()
 const { data: categories } = useCategories()
 
@@ -84,6 +85,8 @@ const { mutate: publish, isPending } = useMutation({
     draft.reset()
     // The new report goes first in Inicio: drop every cached feed (with or without location).
     queryClient.invalidateQueries({ queryKey: [{ _id: 'listReports' }] })
+    queryClient.invalidateQueries({ queryKey: [{ _id: 'listMyReports' }] })
+    if (session.isAnonymous) saveAccountInvite.value = { reportId: created.id, kind: 'published' }
     await navigateTo(`/reports/${created.id}`)
     toast.add({ title: 'Reporte publicado', icon: 'i-lucide-circle-check', color: 'success' })
   },

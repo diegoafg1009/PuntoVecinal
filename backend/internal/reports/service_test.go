@@ -56,6 +56,10 @@ type fakeRepo struct {
 	contribMarked bool // markSupport of the last CreateContribution
 	contribParams ContributionParams
 	listContribs  error
+	mine          []MyReportRow
+	mineErr       error
+	mineCountErr  error
+	mineParams    MyReportsParams
 	missing       []ReportText
 	missingErr    error
 	embedded      map[uuid.UUID]pgvector.Vector

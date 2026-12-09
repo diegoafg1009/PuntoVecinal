@@ -189,3 +189,27 @@ type ContributionPageDTO struct {
 	Items      []ContributionDTO
 	NextCursor string // empty on the last page
 }
+
+// MyReportsInput is what the service needs to list the reports a neighbor
+// published. A zero Limit means the default page size.
+type MyReportsInput struct {
+	AuthorID uuid.UUID
+	Cursor   string // empty for the first page
+	Limit    int
+}
+
+// MyReportDTO is one of the caller's reports.
+type MyReportDTO struct {
+	ID        uuid.UUID
+	Title     string
+	Status    string
+	CreatedAt time.Time
+}
+
+// MyReportPageDTO is one page of the caller's reports and how many they
+// published in all.
+type MyReportPageDTO struct {
+	Items      []MyReportDTO
+	Total      int
+	NextCursor string // empty on the last page
+}

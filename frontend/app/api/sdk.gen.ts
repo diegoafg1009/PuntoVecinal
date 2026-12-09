@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ClaimGuestTransferData, ClaimGuestTransferErrors, ClaimGuestTransferResponses, CreateGuestTransferData, CreateGuestTransferErrors, CreateGuestTransferResponses, CreateReportContributionData, CreateReportContributionErrors, CreateReportContributionResponses, CreateReportData, CreateReportErrors, CreateReportResponses, FindSimilarReportsData, FindSimilarReportsErrors, FindSimilarReportsResponses, GetHealthzData, GetHealthzErrors, GetHealthzResponses, GetMeData, GetMeErrors, GetMeResponses, GetReportData, GetReportErrors, GetReportMapData, GetReportMapErrors, GetReportMapResponses, GetReportResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListReportContributionsData, ListReportContributionsErrors, ListReportContributionsResponses, ListReportsData, ListReportsErrors, ListReportsResponses, SearchReportsData, SearchReportsErrors, SearchReportsResponses, SupportReportData, SupportReportErrors, SupportReportResponses, UnsupportReportData, UnsupportReportErrors, UnsupportReportResponses } from './types.gen';
+import type { ClaimGuestTransferData, ClaimGuestTransferErrors, ClaimGuestTransferResponses, CreateGuestTransferData, CreateGuestTransferErrors, CreateGuestTransferResponses, CreateReportContributionData, CreateReportContributionErrors, CreateReportContributionResponses, CreateReportData, CreateReportErrors, CreateReportResponses, FindSimilarReportsData, FindSimilarReportsErrors, FindSimilarReportsResponses, GetHealthzData, GetHealthzErrors, GetHealthzResponses, GetMeData, GetMeErrors, GetMeResponses, GetReportData, GetReportErrors, GetReportMapData, GetReportMapErrors, GetReportMapResponses, GetReportResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListMyReportsData, ListMyReportsErrors, ListMyReportsResponses, ListReportContributionsData, ListReportContributionsErrors, ListReportContributionsResponses, ListReportsData, ListReportsErrors, ListReportsResponses, SearchReportsData, SearchReportsErrors, SearchReportsResponses, SupportReportData, SupportReportErrors, SupportReportResponses, UnsupportReportData, UnsupportReportErrors, UnsupportReportResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -60,6 +60,17 @@ export const claimGuestTransfer = <ThrowOnError extends boolean = false>(options
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * List the caller's own reports
+ *
+ * Returns the reports the caller published, from newest to oldest, in pages, and how many they published in total. It works for a guest session and for an account. Each item carries only what Perfil shows; reports of other neighbors and any user id are never returned. Pass the `nextCursor` of a page as `cursor` to get the following one.
+ */
+export const listMyReports = <ThrowOnError extends boolean = false>(options?: Options<ListMyReportsData, ThrowOnError>): RequestResult<ListMyReportsResponses, ListMyReportsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyReportsResponses, ListMyReportsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/reports',
+    ...options
 });
 
 /**
