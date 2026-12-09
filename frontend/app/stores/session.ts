@@ -5,7 +5,19 @@ const GUEST_TRANSFER_KEY = 'pv.guestTransfer'
 /** A slow API must not hold the sign-in or the app start for longer than this. */
 const TRANSFER_TIMEOUT_MS = 10_000
 
-interface GuestTransferTicket {
+/**
+ * Which sign-in may claim the ticket, so another neighbor signing in later on
+ * the same device does not take the guest's activity: the email the link was
+ * sent to, or the Google attempt started from this tab. Once an account
+ * claims it, `owner` keeps the retries for that account only.
+ */
+interface TicketBinding {
+  email?: string
+  google?: boolean
+  owner?: string
+}
+
+interface GuestTransferTicket extends TicketBinding {
   ticket: string
   expiresAt: string
 }
@@ -20,13 +32,31 @@ function readTicket(): GuestTransferTicket | null {
     if (!raw) return null
     const data = JSON.parse(raw) as Partial<GuestTransferTicket> | null
     if (typeof data?.ticket === 'string' && typeof data.expiresAt === 'string' && Date.parse(data.expiresAt) > Date.now()) {
-      return { ticket: data.ticket, expiresAt: data.expiresAt }
+      return {
+        ticket: data.ticket,
+        expiresAt: data.expiresAt,
+        ...(typeof data.email === 'string' && { email: data.email }),
+        ...(data.google === true && { google: true }),
+        ...(typeof data.owner === 'string' && { owner: data.owner })
+      }
     }
     removeTicket()
   } catch {
     // Blocked storage or a broken value: there is no ticket to use.
   }
   return null
+}
+
+function writeTicket(ticket: GuestTransferTicket) {
+  try {
+    localStorage.setItem(GUEST_TRANSFER_KEY, JSON.stringify(ticket))
+  } catch {
+    // Blocked storage: nothing will be moved, the sign-in still works.
+  }
+}
+
+function normalizeEmail(address: string): string {
+  return address.trim().toLowerCase()
 }
 
 function removeTicket() {
@@ -90,13 +120,22 @@ export const useSessionStore = defineStore('session', () => {
 
   /**
    * Before leaving a guest session to sign in, keeps a ticket that lets the
-   * account claim what the guest did. A failure does not block the sign-in.
+   * account claim what the guest did, bound to this sign-in. A failure does not
+   * block the sign-in.
    */
-  async function prepareGuestTransfer(): Promise<void> {
+  async function prepareGuestTransfer(binding: { email: string } | { google: true }): Promise<void> {
+    // A ticket of an earlier, unfinished sign-in must not be claimed by this one.
+    removeTicket()
     if (!isAnonymous.value) return
     try {
       const { data } = await createGuestTransfer({ signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS) })
-      if (data) localStorage.setItem(GUEST_TRANSFER_KEY, JSON.stringify(data))
+      if (data) {
+        writeTicket({
+          ticket: data.ticket,
+          expiresAt: data.expiresAt,
+          ...('email' in binding ? { email: normalizeEmail(binding.email) } : { google: true })
+        })
+      }
     } catch {
       // Better to let the neighbor in than to block them: nothing will be moved.
     }
@@ -116,14 +155,30 @@ export const useSessionStore = defineStore('session', () => {
     return 'failed'
   }
 
+  /** Whether the signed-in account is the one the ticket was kept for. */
+  function mayClaim(pending: GuestTransferTicket, fromGoogle: boolean): boolean {
+    if (pending.owner) return pending.owner === userId.value
+    if (pending.email) return pending.email === normalizeEmail(email.value)
+    // Google gives no email beforehand: only the return from the attempt started here counts.
+    return pending.google === true && fromGoogle
+  }
+
   /**
-   * Moves the guest activity to the signed-in account, if a ticket is waiting.
-   * It tries once per app load: later calls get the same result.
+   * Moves the guest activity to the signed-in account, if a ticket kept for it
+   * is waiting. `fromGoogle` is true only on the return from a Google attempt
+   * started in this tab. It tries once per app load: later calls get the same result.
    */
-  function claimPendingTransfer(): Promise<TransferResult> {
+  function claimPendingTransfer(options: { fromGoogle?: boolean } = {}): Promise<TransferResult> {
     if (transferClaim) return transferClaim
     const pending = isAccount.value ? readTicket() : null
     if (!pending) return Promise.resolve('none')
+    if (!mayClaim(pending, options.fromGoogle === true)) {
+      // Kept for another account: it can never be claimed by this one.
+      if (pending.owner) removeTicket()
+      return Promise.resolve('none')
+    }
+    // Retries after a failure stay with this account.
+    if (!pending.owner && userId.value) writeTicket({ ...pending, owner: userId.value })
     transferClaim = claim(pending.ticket)
     return transferClaim
   }
@@ -135,7 +190,7 @@ export const useSessionStore = defineStore('session', () => {
 
   /** Emails a sign-in link; an email without an account gets one when it is opened. */
   async function requestEmailLink(address: string): Promise<void> {
-    await prepareGuestTransfer()
+    await prepareGuestTransfer({ email: address })
     forgetGoogleAttempt()
     const { error } = await useSupabase().auth.signInWithOtp({
       email: address,
@@ -146,7 +201,7 @@ export const useSessionStore = defineStore('session', () => {
 
   /** Leaves the app towards Google, which comes back to the callback screen. */
   async function signInWithGoogle(): Promise<void> {
-    await prepareGuestTransfer()
+    await prepareGuestTransfer({ google: true })
     rememberGoogleAttempt()
     const { error } = await useSupabase().auth.signInWithOAuth({
       provider: 'google',

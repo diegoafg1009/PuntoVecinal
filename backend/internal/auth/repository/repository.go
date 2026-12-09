@@ -63,19 +63,20 @@ func (r *PgRepository) ClaimTransfer(ctx context.Context, hash []byte, target uu
 			return nil
 		}
 
-		// Support goes first, while the guest is still the author of its
-		// reports: nobody may end up counted twice.
+		// Nobody may end up counted twice: the guest's support the account
+		// already has goes first, and the account's support on the reports it
+		// now authors goes right after the move.
 		if err := q.DeleteDuplicateGuestSupports(ctx, sqlc.DeleteDuplicateGuestSupportsParams{Source: source, Target: to}); err != nil {
 			return fmt.Errorf("delete duplicate support: %w", err)
-		}
-		if err := q.DeleteAccountSupportsOnGuestReports(ctx, sqlc.DeleteAccountSupportsOnGuestReportsParams{Source: source, Target: to}); err != nil {
-			return fmt.Errorf("delete support on own reports: %w", err)
 		}
 		if err := q.MoveReportSupports(ctx, sqlc.MoveReportSupportsParams{Source: source, Target: to}); err != nil {
 			return fmt.Errorf("move support: %w", err)
 		}
 		if err := q.MoveReports(ctx, sqlc.MoveReportsParams{Source: source, Target: to}); err != nil {
 			return fmt.Errorf("move reports: %w", err)
+		}
+		if err := q.DeleteAccountSupportsOnOwnReports(ctx, to); err != nil {
+			return fmt.Errorf("delete support on own reports: %w", err)
 		}
 		if err := q.MoveReportContributions(ctx, sqlc.MoveReportContributionsParams{Source: source, Target: to}); err != nil {
 			return fmt.Errorf("move aportes: %w", err)

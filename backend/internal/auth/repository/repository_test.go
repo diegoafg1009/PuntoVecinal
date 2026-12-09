@@ -235,8 +235,9 @@ func TestCreateTransferExpiresInOneHourOfDatabaseTime(t *testing.T) {
 
 func TestCreateTransferRemovesLongExpiredTickets(t *testing.T) {
 	f := newFixture(t)
-	a := f.user(true)
-	old, recent := f.ticket(a), f.ticket(a)
+	// Tickets of other guests: a guest's own earlier tickets are always replaced.
+	a, x, y := f.user(true), f.user(true), f.user(true)
+	old, recent := f.ticket(x), f.ticket(y)
 	f.exec(`update public.guest_transfers set expires_at = now() - interval '25 hours' where token_hash = $1`, old)
 	f.exec(`update public.guest_transfers set expires_at = now() - interval '23 hours' where token_hash = $1`, recent)
 
@@ -355,4 +356,53 @@ func TestClaimTransferRollsBackOnFailure(t *testing.T) {
 	if err := f.repo.ClaimTransfer(ctx, hash, b); err != nil {
 		t.Fatalf("claiming again: %v", err)
 	}
+}
+
+func TestCreateTransferReplacesEarlierUnusedTicket(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	a, b := f.user(true), f.user(false)
+	report := f.report(a)
+
+	first := f.ticket(a)
+	second := f.ticket(a)
+	if n := f.count(`select count(*) from public.guest_transfers where user_id = $1`, a); n != 1 {
+		t.Errorf("tickets of the guest = %d, want 1", n)
+	}
+	if err := f.repo.ClaimTransfer(ctx, first, b); !errors.Is(err, auth.ErrTransferNotFound) {
+		t.Errorf("earlier ticket: err = %v", err)
+	}
+	if err := f.repo.ClaimTransfer(ctx, second, b); err != nil {
+		t.Fatalf("latest ticket: %v", err)
+	}
+	if got := f.authorOf("reports", report); got != b {
+		t.Error("the report did not move")
+	}
+}
+
+func TestClaimTransferDropsSupportAddedDuringMove(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	a, b := f.user(true), f.user(false)
+	report := f.report(a)
+	hash := f.ticket(a)
+
+	// The account supports the guest's report while the move runs, as from
+	// another tab: the row appears right before the report changes author.
+	f.exec(`create function public.test_support_during_move() returns trigger language plpgsql as
+		$$ begin
+			insert into public.report_supports (report_id, user_id) values (old.id, '` + b.String() + `');
+			return new;
+		end $$`)
+	t.Cleanup(func() { f.exec(`drop function public.test_support_during_move() cascade`) })
+	f.exec(`create trigger test_support_during_move before update on public.reports
+		for each row when (old.author_id = '` + a.String() + `') execute function public.test_support_during_move()`)
+
+	if err := f.repo.ClaimTransfer(ctx, hash, b); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.supporters(report, b); n != 0 {
+		t.Errorf("the author keeps %d support rows on its own report", n)
+	}
+	f.expect(report, b, 1, true, false)
 }

@@ -88,7 +88,7 @@ After the neighbor opens the link or returns from Google, the app SHALL finish t
 - **AND** they keep their anonymous session
 
 ### Requirement: Guest activity moves to the account
-When a neighbor with an anonymous session on this device signs in from that device, everything that session did SHALL become the account's: its reports, its aportes and its «También me afecta» marks. Afterwards, the account SHALL be the author of those reports and aportes. Public author names SHALL stay as they were.
+When a neighbor with an anonymous session on this device signs in from that device, everything that session did SHALL become the account's: its reports, its aportes and its «También me afecta» marks. Only the sign-in started from that guest session SHALL move it: the account of the email the link was sent to, or the account that comes back from the Google sign-in started there. Afterwards, the account SHALL be the author of those reports and aportes. Public author names SHALL stay as they were.
 
 #### Scenario: Reports move
 - **GIVEN** a neighbor published 2 reports as a guest on this device
@@ -111,6 +111,11 @@ When a neighbor with an anonymous session on this device signs in from that devi
 - **WHEN** the neighbor enters the app
 - **THEN** they are signed in anyway and see a message in Spanish that their guest reports could not be moved
 
+#### Scenario: Another account signs in on the same device
+- **GIVEN** a guest asked for a link to «ana@correo.pe» and did not open it
+- **WHEN** within the hour another neighbor signs in on the same device with a different email or with Google
+- **THEN** nothing of the guest moves to that other account
+
 ### Requirement: Support is not counted twice after a move
 When guest support moves to an account, every report SHALL still count each neighbor once. Where the guest and the account both supported a report, it counts once. Where the account is the author of a report the guest supported, the account counts only as the author. Where the guest is the author of a report the account supported, the account becomes its author and no longer counts as a supporter.
 
@@ -125,7 +130,7 @@ When guest support moves to an account, every report SHALL still count each neig
 - **THEN** the report affects 2 and the account's state is «author»
 
 ### Requirement: The API issues a guest transfer ticket
-The API SHALL let a caller with an anonymous session ask for a transfer ticket. A ticket is an opaque single-use value that expires after one hour and is tied to that session's user id. The API SHALL answer 403 to a caller with an account, and 401 without a valid token.
+The API SHALL let a caller with an anonymous session ask for a transfer ticket. A ticket is an opaque single-use value that expires after one hour and is tied to that session's user id. A new ticket SHALL replace that session's earlier unused ones. The API SHALL answer 403 to a caller with an account, and 401 without a valid token.
 
 #### Scenario: Anonymous caller
 - **WHEN** a caller with an anonymous session asks for a ticket
@@ -134,6 +139,11 @@ The API SHALL let a caller with an anonymous session ask for a transfer ticket. 
 #### Scenario: Caller with an account
 - **WHEN** a caller with an account asks for a ticket
 - **THEN** the API answers 403 and issues nothing
+
+#### Scenario: A newer ticket replaces an older one
+- **GIVEN** an anonymous caller asked for a ticket and then for another one
+- **WHEN** an account claims the first ticket
+- **THEN** the API answers 404 and nothing moves, while the second ticket can still be claimed
 
 ### Requirement: The API moves guest activity when a ticket is claimed
 The API SHALL let a caller with an account claim a ticket. Claiming SHALL move the ticket's anonymous user's reports, aportes and support to the caller in one transaction, and SHALL mark the ticket as used. It SHALL answer 404 for an unknown, used or expired ticket, 403 for an anonymous caller, and 401 without a valid token. A ticket of the caller's own user id SHALL succeed and change nothing.

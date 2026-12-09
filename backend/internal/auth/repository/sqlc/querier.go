@@ -18,10 +18,13 @@ type Querier interface {
 	// account. The move writes report tables from this module so that it happens in
 	// the same transaction that consumes the ticket.
 	// The database sets the expiry, so that the same clock checks it on claim. It
-	// also removes long-expired tickets, so the table stays small without a job.
+	// also removes long-expired tickets and the user's earlier unused ones, so each
+	// guest has at most one usable ticket and the table stays small without a job.
 	CreateGuestTransfer(ctx context.Context, arg CreateGuestTransferParams) (pgtype.Timestamptz, error)
-	// The account becomes the author of these reports, so its own support goes.
-	DeleteAccountSupportsOnGuestReports(ctx context.Context, arg DeleteAccountSupportsOnGuestReportsParams) error
+	// Runs after MoveReports: the account is now the author of the guest's
+	// reports, so its own support on them goes, including support added while the
+	// move was running.
+	DeleteAccountSupportsOnOwnReports(ctx context.Context, target pgtype.UUID) error
 	// Drops guest support on reports the account already supports or authored.
 	DeleteDuplicateGuestSupports(ctx context.Context, arg DeleteDuplicateGuestSupportsParams) error
 	MoveReportContributions(ctx context.Context, arg MoveReportContributionsParams) error

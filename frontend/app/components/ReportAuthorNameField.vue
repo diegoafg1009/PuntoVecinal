@@ -5,6 +5,8 @@ const props = defineProps<{ context: 'report' | 'join' }>()
 
 const showName = defineModel<boolean>('showName', { required: true })
 const name = defineModel<string>('name', { required: true })
+/** With an account: stay anonymous. The parent keeps it when the choice must outlive this screen. */
+const anonymous = defineModel<boolean>('anonymous', { default: false })
 
 const ACCOUNT_LABELS = {
   report: {
@@ -25,7 +27,6 @@ const session = useSessionStore()
 
 const canChooseName = computed(() => session.session?.user.is_anonymous === true)
 const labels = computed(() => ACCOUNT_LABELS[props.context])
-const anonymous = ref(false)
 
 // With an account the parent's values follow the switch, replacing any name typed earlier as a guest.
 watch([() => session.isAccount, () => session.accountName, anonymous], ([isAccount, accountName, hide]) => {

@@ -41,7 +41,7 @@ onMounted(async () => {
     return
   }
 
-  const transfer = await session.claimPendingTransfer()
+  const transfer = await session.claimPendingTransfer({ fromGoogle })
   if (transfer === 'moved') {
     // Authorship and support states changed.
     queryClient.invalidateQueries()

@@ -34,6 +34,7 @@ const createGuestTransfer = `-- name: CreateGuestTransfer :one
 with cleanup as (
   delete from public.guest_transfers
   where expires_at < now() - interval '1 day'
+     or (user_id = $2 and used_at is null)
 )
 insert into public.guest_transfers (token_hash, user_id, expires_at)
 values ($1, $2, now() + interval '1 hour')
@@ -49,7 +50,8 @@ type CreateGuestTransferParams struct {
 // account. The move writes report tables from this module so that it happens in
 // the same transaction that consumes the ticket.
 // The database sets the expiry, so that the same clock checks it on claim. It
-// also removes long-expired tickets, so the table stays small without a job.
+// also removes long-expired tickets and the user's earlier unused ones, so each
+// guest has at most one usable ticket and the table stays small without a job.
 func (q *Queries) CreateGuestTransfer(ctx context.Context, arg CreateGuestTransferParams) (pgtype.Timestamptz, error) {
 	row := q.db.QueryRow(ctx, createGuestTransfer, arg.TokenHash, arg.UserID)
 	var expires_at pgtype.Timestamptz
@@ -57,22 +59,19 @@ func (q *Queries) CreateGuestTransfer(ctx context.Context, arg CreateGuestTransf
 	return expires_at, err
 }
 
-const deleteAccountSupportsOnGuestReports = `-- name: DeleteAccountSupportsOnGuestReports :exec
+const deleteAccountSupportsOnOwnReports = `-- name: DeleteAccountSupportsOnOwnReports :exec
 delete from public.report_supports s
 using public.reports r
 where r.id = s.report_id
   and r.author_id = $1
-  and s.user_id = $2
+  and s.user_id = $1
 `
 
-type DeleteAccountSupportsOnGuestReportsParams struct {
-	Source pgtype.UUID `json:"source"`
-	Target pgtype.UUID `json:"target"`
-}
-
-// The account becomes the author of these reports, so its own support goes.
-func (q *Queries) DeleteAccountSupportsOnGuestReports(ctx context.Context, arg DeleteAccountSupportsOnGuestReportsParams) error {
-	_, err := q.db.Exec(ctx, deleteAccountSupportsOnGuestReports, arg.Source, arg.Target)
+// Runs after MoveReports: the account is now the author of the guest's
+// reports, so its own support on them goes, including support added while the
+// move was running.
+func (q *Queries) DeleteAccountSupportsOnOwnReports(ctx context.Context, target pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAccountSupportsOnOwnReports, target)
 	return err
 }
 

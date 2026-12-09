@@ -156,7 +156,7 @@ function submit() {
 
     <USeparator />
 
-    <ReportAuthorNameField v-model:show-name="showName" v-model:name="draft.authorName" context="report" />
+    <ReportAuthorNameField v-model:show-name="showName" v-model:name="draft.authorName" v-model:anonymous="draft.postAnonymously" context="report" />
     <p class="text-sm text-muted">
       Tu reporte aparecerá como <strong class="text-highlighted">{{ appearsAs }}</strong>.
     </p>

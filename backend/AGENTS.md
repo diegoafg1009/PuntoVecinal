@@ -45,10 +45,10 @@ backend/
 Today the modules are `auth`, `categories` (`GET /categories`), `reports` and `system` (`GET /healthz`). `auth` has:
 
 - `GET /me`: the caller's user id and whether the session is anonymous;
-- `POST /me/guest-transfers`: a single-use ticket, valid for one hour, tied to the caller's anonymous session (403 for a caller with an account). Only its sha256 is stored, in `guest_transfers`; the database sets and checks the expiry;
+- `POST /me/guest-transfers`: a single-use ticket, valid for one hour, tied to the caller's anonymous session (403 for a caller with an account). Only its sha256 is stored, in `guest_transfers`; the database sets and checks the expiry, and a new ticket replaces the caller's earlier unused ones;
 - `POST /me/guest-transfers/claim`: moves the ticket's anonymous user's reports, aportes and support to the caller's account (204; 400 for a malformed body or an empty or too long ticket, 403 for an anonymous caller, 404 for an unknown, used or expired ticket).
 
-Its repository (`internal/auth/repository`) writes `reports`, `report_contributions` and `report_supports`, tables of the `reports` module, on purpose: consuming the ticket and moving the data must be one transaction, so that a failure moves nothing and leaves the ticket claimable, and modules do not share transactions. That SQL belongs to `auth` and is covered by its tests. The move also keeps every neighbor counted once: duplicate support is dropped, and an author never keeps a support row on their own report.
+Its repository (`internal/auth/repository`) writes `reports`, `report_contributions` and `report_supports`, tables of the `reports` module, on purpose: consuming the ticket and moving the data must be one transaction, so that a failure moves nothing and leaves the ticket claimable, and modules do not share transactions. That SQL belongs to `auth` and is covered by its tests. The move also keeps every neighbor counted once: duplicate support is dropped, and an author never keeps a support row on their own report (that cleanup runs after the reports change author, so it also catches support added while the move runs).
 
 `reports` has:
 
