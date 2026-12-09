@@ -45,6 +45,7 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{t: t, pool: pool, repo: NewPgRepository(pool)}
 	t.Cleanup(func() {
 		for _, sql := range []string{
+			`delete from public.report_comments where author_id = any($1)`,
 			`delete from public.report_contributions where author_id = any($1)`,
 			`delete from public.report_supports where user_id = any($1)`,
 			`delete from public.reports where author_id = any($1)`,
@@ -102,6 +103,14 @@ func (f *fixture) contribution(report, author uuid.UUID) uuid.UUID {
 	return id
 }
 
+func (f *fixture) comment(report, author uuid.UUID, name string) uuid.UUID {
+	f.t.Helper()
+	id := uuid.New()
+	f.exec(`insert into public.report_comments (id, report_id, author_id, author_name, text) values ($1, $2, $3, nullif($4, ''), 'Yo también lo vi')`,
+		id, report, author, name)
+	return id
+}
+
 // ticket issues a ticket for user and returns its hash.
 func (f *fixture) ticket(user uuid.UUID) []byte {
 	f.t.Helper()
@@ -151,6 +160,9 @@ func TestClaimTransferMovesGuestActivity(t *testing.T) {
 	accountReport := f.report(b, a)        // affects 2
 	bothSupport := f.report(c, a, b, d, e) // affects 5
 	aporte := f.contribution(accountReport, a)
+	anonymous := f.comment(accountReport, a, "")
+	named := f.comment(guestReport, a, "Rosa")
+	others := f.comment(guestReport, c, "")
 
 	if err := f.repo.ClaimTransfer(ctx, f.ticket(a), b); err != nil {
 		t.Fatal(err)
@@ -176,6 +188,21 @@ func TestClaimTransferMovesGuestActivity(t *testing.T) {
 
 	if got := f.authorOf("report_contributions", aporte); got != b {
 		t.Errorf("aporte author = %s, want the account", got)
+	}
+	for name, id := range map[string]uuid.UUID{"anonymous comment": anonymous, "named comment": named} {
+		if got := f.authorOf("report_comments", id); got != b {
+			t.Errorf("%s author = %s, want the account", name, got)
+		}
+	}
+	if got := f.authorOf("report_comments", others); got != c {
+		t.Errorf("another neighbor's comment author = %s, want it untouched", got)
+	}
+	// The public author name stays as it was.
+	if n := f.count(`select count(*) from public.report_comments where id = $1 and author_name = 'Rosa'`, named); n != 1 {
+		t.Error("the comment lost its author name")
+	}
+	if n := f.count(`select count(*) from public.report_comments where id = $1 and author_name is null`, anonymous); n != 1 {
+		t.Error("the anonymous comment got a name")
 	}
 }
 
@@ -355,6 +382,49 @@ func TestClaimTransferRollsBackOnFailure(t *testing.T) {
 	f.exec(`drop trigger test_fail_guest_move on public.report_contributions`)
 	if err := f.repo.ClaimTransfer(ctx, hash, b); err != nil {
 		t.Fatalf("claiming again: %v", err)
+	}
+}
+
+func TestClaimTransferRollsBackWhenMovingCommentsFails(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	a, b := f.user(true), f.user(false)
+	report := f.report(a)
+	aporte := f.contribution(report, a)
+	comment := f.comment(report, a, "")
+	hash := f.ticket(a)
+
+	// Comments are the last statement of the move: everything before it must
+	// be undone.
+	f.exec(`create function public.test_fail_guest_comments() returns trigger language plpgsql as
+		$$ begin raise exception 'forced failure'; end $$`)
+	t.Cleanup(func() { f.exec(`drop function public.test_fail_guest_comments() cascade`) })
+	f.exec(`create trigger test_fail_guest_comments before update on public.report_comments
+		for each row when (old.author_id = '` + a.String() + `') execute function public.test_fail_guest_comments()`)
+
+	if err := f.repo.ClaimTransfer(ctx, hash, b); err == nil {
+		t.Fatal("claim succeeded despite the forced failure")
+	}
+
+	if got := f.authorOf("reports", report); got != a {
+		t.Error("the report moved")
+	}
+	if got := f.authorOf("report_contributions", aporte); got != a {
+		t.Error("the aporte moved")
+	}
+	if got := f.authorOf("report_comments", comment); got != a {
+		t.Error("the comment moved")
+	}
+	if n := f.count(`select count(*) from public.guest_transfers where token_hash = $1 and used_at is null`, hash); n != 1 {
+		t.Error("the ticket was marked used")
+	}
+
+	f.exec(`drop trigger test_fail_guest_comments on public.report_comments`)
+	if err := f.repo.ClaimTransfer(ctx, hash, b); err != nil {
+		t.Fatalf("claiming again: %v", err)
+	}
+	if got := f.authorOf("report_comments", comment); got != b {
+		t.Error("the comment did not move on the second claim")
 	}
 }
 

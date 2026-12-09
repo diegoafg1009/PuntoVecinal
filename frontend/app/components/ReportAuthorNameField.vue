@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Who the neighbor appears as. Without an account: the «Mostrar mi nombre o apodo» switch and
 // its input. With one: the account name and a switch to stay anonymous. Must live inside a UForm.
-const props = defineProps<{ context: 'report' | 'join' }>()
+const props = defineProps<{ context: 'report' | 'join' | 'comment' }>()
 
 const showName = defineModel<boolean>('showName', { required: true })
 const name = defineModel<string>('name', { required: true })
@@ -20,6 +20,12 @@ const ACCOUNT_LABELS = {
     anonymous: 'Sumarme como anónimo',
     helper: 'Te sumas con los datos de tu cuenta.',
     hidden: 'Tu nombre no se mostrará en este reporte.'
+  },
+  comment: {
+    heading: '',
+    anonymous: 'Comentar como anónimo',
+    helper: 'Comentas con los datos de tu cuenta.',
+    hidden: 'Tu nombre no se mostrará en este comentario.'
   }
 }
 

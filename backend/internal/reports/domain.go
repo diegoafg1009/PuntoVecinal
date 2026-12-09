@@ -37,6 +37,9 @@ var (
 	// ErrTooManyContributions is returned when a neighbor reached the aporte
 	// limit. It is always wrapped in a TooManyContributionsError.
 	ErrTooManyContributions = errors.New("too many contributions")
+	// ErrTooManyComments is returned when a neighbor reached the comment limit.
+	// It is always wrapped in a TooManyCommentsError.
+	ErrTooManyComments = errors.New("too many comments")
 )
 
 // Support states: how a caller relates to a report.
@@ -68,6 +71,17 @@ func (e *TooManyContributionsError) Error() string {
 
 func (e *TooManyContributionsError) Unwrap() error { return ErrTooManyContributions }
 
+// TooManyCommentsError tells how long the neighbor has to wait.
+type TooManyCommentsError struct {
+	RetryAfter time.Duration
+}
+
+func (e *TooManyCommentsError) Error() string {
+	return fmt.Sprintf("%v: retry after %s", ErrTooManyComments, e.RetryAfter)
+}
+
+func (e *TooManyCommentsError) Unwrap() error { return ErrTooManyComments }
+
 // Report is a published report, as it is stored.
 type Report struct {
 	ID            uuid.UUID
@@ -91,6 +105,7 @@ type Report struct {
 	// Filled when the report is read back, for one caller.
 	AffectedCount     int  // the author plus every other supporter
 	ContributionCount int  // number of aportes
+	CommentCount      int  // number of comments
 	IsAuthor          bool // the caller published the report
 	Supported         bool // the caller marked "También me afecta"
 }
@@ -231,6 +246,45 @@ type Contribution struct {
 	Text       string
 	PhotoKey   string // empty when it has no photo
 	CreatedAt  time.Time
+}
+
+// Comment is a public comment on a report: a text, never a photo, and it never
+// marks support.
+type Comment struct {
+	ID         uuid.UUID
+	ReportID   uuid.UUID
+	AuthorID   uuid.UUID // session that wrote it; never shown, and not read back
+	AuthorName string    // empty means "Vecino anónimo"
+	Text       string
+	CreatedAt  time.Time
+}
+
+// Kinds of item in a report's thread.
+const (
+	ThreadAporte  = "aporte"
+	ThreadComment = "comment"
+)
+
+// ThreadItem is an aporte or a comment of a report's thread, as it is read
+// back: without its author.
+type ThreadItem struct {
+	Kind       string // ThreadAporte or ThreadComment
+	ID         uuid.UUID
+	AuthorName string // empty means "Vecino anónimo"
+	Text       string
+	PhotoKey   string // only aportes; empty when it has no photo
+	CreatedAt  time.Time
+}
+
+// ThreadParams selects one page of the thread of a report, oldest first. The
+// page continues after the (After, AfterID) key when HasAfter is set, and holds
+// at most Limit items.
+type ThreadParams struct {
+	ReportID uuid.UUID
+	HasAfter bool
+	After    time.Time
+	AfterID  uuid.UUID
+	Limit    int
 }
 
 // ContributionParams selects one page of the aportes of a report, oldest

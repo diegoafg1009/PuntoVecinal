@@ -44,6 +44,7 @@ type ReportDTO struct {
 
 	AffectedCount     int    // the author plus every other supporter
 	ContributionCount int    // number of aportes
+	CommentCount      int    // number of comments
 	Support           string // SupportAuthor, SupportSupporter or SupportNone
 }
 
@@ -187,6 +188,48 @@ type ListContributionsInput struct {
 // ContributionPageDTO is one page of aportes.
 type ContributionPageDTO struct {
 	Items      []ContributionDTO
+	NextCursor string // empty on the last page
+}
+
+// CommentInput is what the service needs to add a comment. ReportID is the id
+// as received.
+type CommentInput struct {
+	ReportID   string
+	AuthorID   uuid.UUID
+	Text       string
+	AuthorName string
+}
+
+// CommentDTO is a comment as the API returns it. It never carries the id of the
+// session that wrote it.
+type CommentDTO struct {
+	ID         uuid.UUID
+	Text       string
+	AuthorName string // empty means "Vecino anónimo"
+	CreatedAt  time.Time
+}
+
+// ThreadItemDTO is an aporte or a comment of a report's thread.
+type ThreadItemDTO struct {
+	Kind       string // ThreadAporte or ThreadComment
+	ID         uuid.UUID
+	Text       string
+	AuthorName string // empty means "Vecino anónimo"
+	CreatedAt  time.Time
+	PhotoURL   string // only aportes; empty when it has no photo
+}
+
+// ListThreadInput is what the service needs to list a page of the thread. A
+// zero Limit means the default page size.
+type ListThreadInput struct {
+	ReportID string
+	Cursor   string // empty for the first page
+	Limit    int
+}
+
+// ThreadPageDTO is one page of the thread.
+type ThreadPageDTO struct {
+	Items      []ThreadItemDTO
 	NextCursor string // empty on the last page
 }
 

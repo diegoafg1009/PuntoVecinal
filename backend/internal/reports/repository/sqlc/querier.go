@@ -16,6 +16,9 @@ type Querier interface {
 	CountAffected(ctx context.Context, reportID pgtype.UUID) (int32, error)
 	// How many reports an author published.
 	CountMyReports(ctx context.Context, authorID pgtype.UUID) (int32, error)
+	// Comments the author added since @since, and when the oldest of them was
+	// created (null when there are none).
+	CountRecentComments(ctx context.Context, arg CountRecentCommentsParams) (CountRecentCommentsRow, error)
 	// Aportes the author added since @since, and when the oldest of them was
 	// created (null when there are none).
 	CountRecentContributions(ctx context.Context, arg CountRecentContributionsParams) (CountRecentContributionsRow, error)
@@ -35,6 +38,8 @@ type Querier interface {
 	// Only for decisions inside the service (404, 409, aporte support); the value
 	// never reaches a response.
 	GetReportAuthor(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error)
+	// Returns the comment as stored; never author_id.
+	InsertComment(ctx context.Context, arg InsertCommentParams) (InsertCommentRow, error)
 	InsertContribution(ctx context.Context, arg InsertContributionParams) error
 	InsertReport(ctx context.Context, arg InsertReportParams) error
 	InsertReportPhoto(ctx context.Context, arg InsertReportPhotoParams) error
@@ -60,6 +65,11 @@ type Querier interface {
 	ListReports(ctx context.Context, arg ListReportsParams) ([]ListReportsRow, error)
 	// Reports to embed in the backfill job, oldest first.
 	ListReportsMissingEmbedding(ctx context.Context, rowLimit int32) ([]ListReportsMissingEmbeddingRow, error)
+	// One page of the aportes and comments of a report together, oldest first,
+	// continuing after the (created_at, id) key when one is given. Ids are UUIDs
+	// from both tables, so (created_at, id) is a total order. Only aportes have a
+	// photo. Never selects author_id.
+	ListThread(ctx context.Context, arg ListThreadParams) ([]ListThreadRow, error)
 	// One page of the search, nearest first to (@lat, @lng), ties going to the
 	// newest. The keyset is (distance, created_at, id): a report comes after the
 	// cursor when it is farther, or at the same exact distance and older. The

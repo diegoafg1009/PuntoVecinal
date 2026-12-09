@@ -228,6 +228,10 @@ export type Report = {
      * Number of aportes of the report.
      */
     contributionCount: number;
+    /**
+     * Number of comments of the report.
+     */
+    commentCount: number;
     support: SupportState;
 };
 
@@ -280,6 +284,56 @@ export type CreatedContribution = {
     contribution: Contribution;
     affectedCount: number;
     support: SupportState;
+};
+
+export type NewComment = {
+    /**
+     * The comment, 1 to 500 characters once trimmed.
+     */
+    text: string;
+    /**
+     * Public name of the author. Left out, empty or only spaces means the comment appears as "Vecino anónimo".
+     */
+    authorName?: string;
+};
+
+/**
+ * A public comment on a report. The session that wrote it is never returned.
+ */
+export type Comment = {
+    id: string;
+    text: string;
+    /**
+     * Public name of the author; null means "Vecino anónimo".
+     */
+    authorName: string | null;
+    createdAt: string;
+};
+
+/**
+ * An aporte or a comment of a report's thread.
+ */
+export type ThreadItem = {
+    kind: 'aporte' | 'comment';
+    id: string;
+    text: string;
+    /**
+     * Public name of the author; null means "Vecino anónimo".
+     */
+    authorName: string | null;
+    createdAt: string;
+    /**
+     * Signed link to the photo of an aporte, valid for one hour; null when there is none and always null for a comment.
+     */
+    photoUrl: string | null;
+};
+
+export type ThreadPage = {
+    items: Array<ThreadItem>;
+    /**
+     * Cursor of the next page; null on the last page.
+     */
+    nextCursor: string | null;
 };
 
 /**
@@ -892,3 +946,92 @@ export type CreateReportContributionResponses = {
 };
 
 export type CreateReportContributionResponse = CreateReportContributionResponses[keyof CreateReportContributionResponses];
+
+export type CreateReportCommentData = {
+    body: NewComment;
+    path: {
+        /**
+         * Id of the report (a UUID). It is a plain string so that a malformed id answers 404 like an unknown one.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/reports/{id}/comments';
+};
+
+export type CreateReportCommentErrors = {
+    /**
+     * The text is blank or too long, or the author name is too long.
+     */
+    400: string;
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The resource does not exist.
+     */
+    404: string;
+    /**
+     * The neighbor added too many comments in a short time.
+     */
+    429: string;
+};
+
+export type CreateReportCommentError = CreateReportCommentErrors[keyof CreateReportCommentErrors];
+
+export type CreateReportCommentResponses = {
+    /**
+     * The comment was added.
+     */
+    201: Comment;
+};
+
+export type CreateReportCommentResponse = CreateReportCommentResponses[keyof CreateReportCommentResponses];
+
+export type ListReportThreadData = {
+    body?: never;
+    path: {
+        /**
+         * Id of the report (a UUID). It is a plain string so that a malformed id answers 404 like an unknown one.
+         */
+        id: string;
+    };
+    query?: {
+        /**
+         * Opaque cursor of the page to get, as returned in `nextCursor`.
+         */
+        cursor?: string;
+        /**
+         * Maximum number of items in the page.
+         */
+        limit?: number;
+    };
+    url: '/reports/{id}/thread';
+};
+
+export type ListReportThreadErrors = {
+    /**
+     * The cursor is not one the API issued, or the limit is out of range.
+     */
+    400: string;
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The resource does not exist.
+     */
+    404: string;
+};
+
+export type ListReportThreadError = ListReportThreadErrors[keyof ListReportThreadErrors];
+
+export type ListReportThreadResponses = {
+    /**
+     * A page of the thread, possibly empty.
+     */
+    200: ThreadPage;
+};
+
+export type ListReportThreadResponse = ListReportThreadResponses[keyof ListReportThreadResponses];

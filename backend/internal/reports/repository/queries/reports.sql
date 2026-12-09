@@ -44,6 +44,7 @@ SELECT
   r.created_at,
   (1 + (SELECT count(*) FROM report_supports s WHERE s.report_id = r.id AND s.user_id <> r.author_id))::int AS affected_count,
   (SELECT count(*) FROM report_contributions k WHERE k.report_id = r.id)::int AS contribution_count,
+  (SELECT count(*) FROM report_comments m WHERE m.report_id = r.id)::int AS comment_count,
   (r.author_id = @caller)::bool AS is_author,
   EXISTS (
     SELECT 1 FROM report_supports s WHERE s.report_id = r.id AND s.user_id = @caller
@@ -299,6 +300,64 @@ WHERE report_id = @report_id
     sqlc.narg('after_created_at')::timestamptz IS NULL
     OR (created_at, id) > (sqlc.narg('after_created_at')::timestamptz, sqlc.narg('after_id')::uuid)
   )
+ORDER BY created_at ASC, id ASC
+LIMIT @row_limit;
+
+-- name: InsertComment :one
+-- Returns the comment as stored; never author_id.
+INSERT INTO report_comments (id, report_id, author_id, author_name, text)
+VALUES (
+  @id,
+  @report_id,
+  @author_id,
+  sqlc.narg('author_name'),
+  @text
+)
+RETURNING id, text, author_name, created_at;
+
+-- name: CountRecentComments :one
+-- Comments the author added since @since, and when the oldest of them was
+-- created (null when there are none).
+SELECT count(*)::int AS total, min(created_at)::timestamptz AS oldest
+FROM report_comments
+WHERE author_id = @author_id
+  AND created_at > @since;
+
+-- name: ListThread :many
+-- One page of the aportes and comments of a report together, oldest first,
+-- continuing after the (created_at, id) key when one is given. Ids are UUIDs
+-- from both tables, so (created_at, id) is a total order. Only aportes have a
+-- photo. Never selects author_id.
+SELECT kind, id, text, author_name, photo_key, created_at
+FROM (
+  SELECT
+    'aporte'::text AS kind,
+    k.id,
+    k.text,
+    k.author_name,
+    k.photo_key,
+    k.created_at
+  FROM report_contributions k
+  WHERE k.report_id = @report_id
+    AND (
+      sqlc.narg('after_created_at')::timestamptz IS NULL
+      OR (k.created_at, k.id) > (sqlc.narg('after_created_at')::timestamptz, sqlc.narg('after_id')::uuid)
+    )
+  UNION ALL
+  SELECT
+    'comment'::text AS kind,
+    m.id,
+    m.text,
+    m.author_name,
+    NULL::text AS photo_key,
+    m.created_at
+  FROM report_comments m
+  WHERE m.report_id = @report_id
+    AND (
+      sqlc.narg('after_created_at')::timestamptz IS NULL
+      OR (m.created_at, m.id) > (sqlc.narg('after_created_at')::timestamptz, sqlc.narg('after_id')::uuid)
+    )
+) AS thread
 ORDER BY created_at ASC, id ASC
 LIMIT @row_limit;
 

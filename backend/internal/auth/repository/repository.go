@@ -81,6 +81,9 @@ func (r *PgRepository) ClaimTransfer(ctx context.Context, hash []byte, target uu
 		if err := q.MoveReportContributions(ctx, sqlc.MoveReportContributionsParams{Source: source, Target: to}); err != nil {
 			return fmt.Errorf("move aportes: %w", err)
 		}
+		if err := q.MoveReportComments(ctx, sqlc.MoveReportCommentsParams{Source: source, Target: to}); err != nil {
+			return fmt.Errorf("move comments: %w", err)
+		}
 		return nil
 	})
 }

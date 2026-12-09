@@ -50,6 +50,32 @@ func (q *Queries) CountMyReports(ctx context.Context, authorID pgtype.UUID) (int
 	return total, err
 }
 
+const countRecentComments = `-- name: CountRecentComments :one
+SELECT count(*)::int AS total, min(created_at)::timestamptz AS oldest
+FROM report_comments
+WHERE author_id = $1
+  AND created_at > $2
+`
+
+type CountRecentCommentsParams struct {
+	AuthorID pgtype.UUID        `json:"author_id"`
+	Since    pgtype.Timestamptz `json:"since"`
+}
+
+type CountRecentCommentsRow struct {
+	Total  int32              `json:"total"`
+	Oldest pgtype.Timestamptz `json:"oldest"`
+}
+
+// Comments the author added since @since, and when the oldest of them was
+// created (null when there are none).
+func (q *Queries) CountRecentComments(ctx context.Context, arg CountRecentCommentsParams) (CountRecentCommentsRow, error) {
+	row := q.db.QueryRow(ctx, countRecentComments, arg.AuthorID, arg.Since)
+	var i CountRecentCommentsRow
+	err := row.Scan(&i.Total, &i.Oldest)
+	return i, err
+}
+
 const countRecentContributions = `-- name: CountRecentContributions :one
 SELECT count(*)::int AS total, min(created_at)::timestamptz AS oldest
 FROM report_contributions
@@ -245,6 +271,7 @@ SELECT
   r.created_at,
   (1 + (SELECT count(*) FROM report_supports s WHERE s.report_id = r.id AND s.user_id <> r.author_id))::int AS affected_count,
   (SELECT count(*) FROM report_contributions k WHERE k.report_id = r.id)::int AS contribution_count,
+  (SELECT count(*) FROM report_comments m WHERE m.report_id = r.id)::int AS comment_count,
   (r.author_id = $1)::bool AS is_author,
   EXISTS (
     SELECT 1 FROM report_supports s WHERE s.report_id = r.id AND s.user_id = $1
@@ -273,6 +300,7 @@ type GetReportRow struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 	AffectedCount     int32              `json:"affected_count"`
 	ContributionCount int32              `json:"contribution_count"`
+	CommentCount      int32              `json:"comment_count"`
 	IsAuthor          bool               `json:"is_author"`
 	Supported         bool               `json:"supported"`
 }
@@ -296,6 +324,7 @@ func (q *Queries) GetReport(ctx context.Context, arg GetReportParams) (GetReport
 		&i.CreatedAt,
 		&i.AffectedCount,
 		&i.ContributionCount,
+		&i.CommentCount,
 		&i.IsAuthor,
 		&i.Supported,
 	)
@@ -313,6 +342,52 @@ func (q *Queries) GetReportAuthor(ctx context.Context, id pgtype.UUID) (pgtype.U
 	var author_id pgtype.UUID
 	err := row.Scan(&author_id)
 	return author_id, err
+}
+
+const insertComment = `-- name: InsertComment :one
+INSERT INTO report_comments (id, report_id, author_id, author_name, text)
+VALUES (
+  $1,
+  $2,
+  $3,
+  $4,
+  $5
+)
+RETURNING id, text, author_name, created_at
+`
+
+type InsertCommentParams struct {
+	ID         pgtype.UUID `json:"id"`
+	ReportID   pgtype.UUID `json:"report_id"`
+	AuthorID   pgtype.UUID `json:"author_id"`
+	AuthorName pgtype.Text `json:"author_name"`
+	Text       string      `json:"text"`
+}
+
+type InsertCommentRow struct {
+	ID         pgtype.UUID        `json:"id"`
+	Text       string             `json:"text"`
+	AuthorName pgtype.Text        `json:"author_name"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
+// Returns the comment as stored; never author_id.
+func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) (InsertCommentRow, error) {
+	row := q.db.QueryRow(ctx, insertComment,
+		arg.ID,
+		arg.ReportID,
+		arg.AuthorID,
+		arg.AuthorName,
+		arg.Text,
+	)
+	var i InsertCommentRow
+	err := row.Scan(
+		&i.ID,
+		&i.Text,
+		&i.AuthorName,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const insertContribution = `-- name: InsertContribution :exec
@@ -780,6 +855,93 @@ func (q *Queries) ListReportsMissingEmbedding(ctx context.Context, rowLimit int3
 	for rows.Next() {
 		var i ListReportsMissingEmbeddingRow
 		if err := rows.Scan(&i.ID, &i.Title, &i.Details); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listThread = `-- name: ListThread :many
+SELECT kind, id, text, author_name, photo_key, created_at
+FROM (
+  SELECT
+    'aporte'::text AS kind,
+    k.id,
+    k.text,
+    k.author_name,
+    k.photo_key,
+    k.created_at
+  FROM report_contributions k
+  WHERE k.report_id = $1
+    AND (
+      $2::timestamptz IS NULL
+      OR (k.created_at, k.id) > ($2::timestamptz, $3::uuid)
+    )
+  UNION ALL
+  SELECT
+    'comment'::text AS kind,
+    m.id,
+    m.text,
+    m.author_name,
+    NULL::text AS photo_key,
+    m.created_at
+  FROM report_comments m
+  WHERE m.report_id = $1
+    AND (
+      $2::timestamptz IS NULL
+      OR (m.created_at, m.id) > ($2::timestamptz, $3::uuid)
+    )
+) AS thread
+ORDER BY created_at ASC, id ASC
+LIMIT $4
+`
+
+type ListThreadParams struct {
+	ReportID       pgtype.UUID        `json:"report_id"`
+	AfterCreatedAt pgtype.Timestamptz `json:"after_created_at"`
+	AfterID        pgtype.UUID        `json:"after_id"`
+	RowLimit       int32              `json:"row_limit"`
+}
+
+type ListThreadRow struct {
+	Kind       string             `json:"kind"`
+	ID         pgtype.UUID        `json:"id"`
+	Text       string             `json:"text"`
+	AuthorName pgtype.Text        `json:"author_name"`
+	PhotoKey   pgtype.Text        `json:"photo_key"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
+// One page of the aportes and comments of a report together, oldest first,
+// continuing after the (created_at, id) key when one is given. Ids are UUIDs
+// from both tables, so (created_at, id) is a total order. Only aportes have a
+// photo. Never selects author_id.
+func (q *Queries) ListThread(ctx context.Context, arg ListThreadParams) ([]ListThreadRow, error) {
+	rows, err := q.db.Query(ctx, listThread,
+		arg.ReportID,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListThreadRow
+	for rows.Next() {
+		var i ListThreadRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ID,
+			&i.Text,
+			&i.AuthorName,
+			&i.PhotoKey,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

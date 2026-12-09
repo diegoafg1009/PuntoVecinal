@@ -279,16 +279,16 @@ func (sh *strictHandler) GetHealthz(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"dFM9c+M4DP0rHNQ6S5fMNerS5M7XnOeS2S0yLmAKljgRQS4BZeNk9N93KMvx53YEyAc8Pjx8gg0+BiZW",
+	"dFM9c+M4DP0rHNQ6S5fMNerS5M7XnOeS2S0yLmAKljgRQS4BZeNk9N93KMvx53YCoAc8Pjx8gg0+BiZW",
 	"gfoThOyQnO6ebEeeptSGMFF6GLQ7Ro8heVSo4d/vz1BAQ2KTi+oCQw1PQ8QNChm0lkSMhlfiwmxT8AbZ",
-	"IAfe+TCICcmgSdQ6UUrUGCERF3gBBcjUH+q5HxSgu5jjTjXCOI4FON6GzOi8+cNqabYhGe3IrAbWYL6R",
-	"dYy9sU7dB7FJFENSx62JPeo2JJ8bqtM+1z/HPKyWUMAbJdlXrxZ/LioYCwiRGKODGu4X1eIeCoio3aRX",
-	"aVGpDclN8o0FlB1hr91HvmxJrzn/TzokFnNXVeZnRzyRzx+xmOmi7aZMgzrpmumGSAkzfNlADX+T/jP3",
-	"KCCRxMCyH95dVV33e57LO8nVm53RYITSG5lEPwYSlUX+41/VfcbawEo80VZ61zL26DhH04wwn+gdfZzk",
-	"O3A0A+Mbuh43PR2HJ5oct/vxXVP6wjo5hS8gPz8YE+qXdQEyeI9pN2mHjeNsM9uRfc29sBWoX0B2ouRh",
-	"ndGlp3kWnso2f/EPTciypSS/vShtj84fr/fGOby/GZUe40VGCJPtLpPOux7TRfbTNeONVJknkNxmyFrJ",
-	"rQcyxBzlq3Opzrf3ZT2uv/S5NMV/B0dhb4ibGBxnHxTAOC3iLOdYXAKXDbE63ZmwnWxqse8pnSAxN7/G",
-	"Pbp3auZtNMedOQEekzfgq2HTO+nyHiM3k5Hzmcm13SakufBpuTkD43r8NQA=",
+	"IAfe+TCICcmgSdQ6UUrUGCERF3gBBcg0H+p5HhSgu5jjTjXCOI4FON6GzOh8+MNqabYhGe3IrAbWYL6R",
+	"dYy9sU7dB7FJFENSx62JPeo2JJ8HqtM+9z/HPKyWUMAbJdl3rxZ/LioYCwiRGKODGu4X1eIeCoio3aRX",
+	"aVGpDclN8o0FlB1hr91HLrak15z/Jx0Si7mrKvOzI57I54dYzHTRdlOmQZ10zXRDpIQZvmyghr9J/5ln",
+	"FJBIYmDZL++uqq7nPc/tneTuzc5oMELpjUyiHwOJyiK/8a/qPmNtYCWeaCu9axl7dJyjaUeYv+gdfZzk",
+	"O3A0A+Mbuh43PR2XJ5oct/v1XVP6wjo5hS8g/34wJtQv6wJk8B7TbtIOG8fZZrYj+5pnYStQv4DsRMnD",
+	"OqNLT/MuPJVtfuIfmpBlS0l+Wyhtj84fy3vjHP6/GZUe40VGCJPtLpPOux7TRfbTNeONVGmD9/OB3qix",
+	"JrcZso43f5Ah5uhWSbu8/lw5F/j85l/W4/pL1Usr/XfwIfaGuInBcXZPAYzT+c5LGItL4LIhVqc7E7aT",
+	"uS32PaUTJObh17hH907NfMPmeGknwGPyBnw1bHonXb5+5Gayf/5mcm23CWlufNpuzsC4Hn8NAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -64,3 +64,8 @@ where r.id = s.report_id
 update public.report_contributions
 set author_id = sqlc.arg(target)
 where author_id = sqlc.arg(source);
+
+-- name: MoveReportComments :exec
+update public.report_comments
+set author_id = sqlc.arg(target)
+where author_id = sqlc.arg(source);

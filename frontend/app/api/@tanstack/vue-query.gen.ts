@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/vue-query';
 
 import { client } from '../client.gen';
-import { claimGuestTransfer, createGuestTransfer, createReport, createReportContribution, findSimilarReports, getHealthz, getMe, getReport, getReportMap, listCategories, listMyReports, listReportContributions, listReports, type Options, searchReports, supportReport, unsupportReport } from '../sdk.gen';
-import type { ClaimGuestTransferData, ClaimGuestTransferError, ClaimGuestTransferResponse, CreateGuestTransferData, CreateGuestTransferError, CreateGuestTransferResponse, CreateReportContributionData, CreateReportContributionError, CreateReportContributionResponse, CreateReportData, CreateReportError, CreateReportResponse, FindSimilarReportsData, FindSimilarReportsError, FindSimilarReportsResponse, GetHealthzData, GetHealthzError, GetMeData, GetMeError, GetMeResponse, GetReportData, GetReportError, GetReportMapData, GetReportMapError, GetReportMapResponse, GetReportResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListMyReportsData, ListMyReportsError, ListMyReportsResponse, ListReportContributionsData, ListReportContributionsError, ListReportContributionsResponse, ListReportsData, ListReportsError, ListReportsResponse, SearchReportsData, SearchReportsError, SearchReportsResponse, SupportReportData, SupportReportError, SupportReportResponse, UnsupportReportData, UnsupportReportError, UnsupportReportResponse } from '../types.gen';
+import { claimGuestTransfer, createGuestTransfer, createReport, createReportComment, createReportContribution, findSimilarReports, getHealthz, getMe, getReport, getReportMap, listCategories, listMyReports, listReportContributions, listReports, listReportThread, type Options, searchReports, supportReport, unsupportReport } from '../sdk.gen';
+import type { ClaimGuestTransferData, ClaimGuestTransferError, ClaimGuestTransferResponse, CreateGuestTransferData, CreateGuestTransferError, CreateGuestTransferResponse, CreateReportCommentData, CreateReportCommentError, CreateReportCommentResponse, CreateReportContributionData, CreateReportContributionError, CreateReportContributionResponse, CreateReportData, CreateReportError, CreateReportResponse, FindSimilarReportsData, FindSimilarReportsError, FindSimilarReportsResponse, GetHealthzData, GetHealthzError, GetMeData, GetMeError, GetMeResponse, GetReportData, GetReportError, GetReportMapData, GetReportMapError, GetReportMapResponse, GetReportResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListMyReportsData, ListMyReportsError, ListMyReportsResponse, ListReportContributionsData, ListReportContributionsError, ListReportContributionsResponse, ListReportsData, ListReportsError, ListReportsResponse, ListReportThreadData, ListReportThreadError, ListReportThreadResponse, SearchReportsData, SearchReportsError, SearchReportsResponse, SupportReportData, SupportReportError, SupportReportResponse, UnsupportReportData, UnsupportReportError, UnsupportReportResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -507,4 +507,75 @@ export const createReportContributionMutation = (options?: Partial<Options<Creat
         }
     };
     return mutationOptions;
+};
+
+/**
+ * Add a comment to a report
+ *
+ * Adds a public comment (a text with an optional author name) to a report. It does not mark "También me afecta" and does not change the affected count. The session that wrote it is never returned. One neighbor can add at most 20 comments in any 10-minute window.
+ */
+export const createReportCommentMutation = (options?: Partial<Options<CreateReportCommentData>>): UseMutationOptions<CreateReportCommentResponse, CreateReportCommentError, Options<CreateReportCommentData>> => {
+    const mutationOptions: UseMutationOptions<CreateReportCommentResponse, CreateReportCommentError, Options<CreateReportCommentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createReportComment({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listReportThreadQueryKey = (options: Options<ListReportThreadData>) => createQueryKey('listReportThread', options);
+
+/**
+ * List the aportes and comments of a report together
+ *
+ * Returns the aportes and the comments of a report in one list, from oldest to newest, in pages. Pass the `nextCursor` of a page as `cursor` to get the following one. The session that wrote an item is never returned.
+ */
+export const listReportThreadOptions = (options: Options<ListReportThreadData>) => queryOptions<ListReportThreadResponse, ListReportThreadError, ListReportThreadResponse, ReturnType<typeof listReportThreadQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listReportThread({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listReportThreadQueryKey(options)
+});
+
+export const listReportThreadInfiniteQueryKey = (options: Options<ListReportThreadData>): QueryKey<Options<ListReportThreadData>> => createQueryKey('listReportThread', options, true);
+
+/**
+ * List the aportes and comments of a report together
+ *
+ * Returns the aportes and the comments of a report in one list, from oldest to newest, in pages. Pass the `nextCursor` of a page as `cursor` to get the following one. The session that wrote an item is never returned.
+ */
+export const listReportThreadInfiniteOptions = (options: Options<ListReportThreadData>) => {
+    const opts = infiniteQueryOptions<ListReportThreadResponse, ListReportThreadError, InfiniteData<ListReportThreadResponse>, QueryKey<Options<ListReportThreadData>>, string | Pick<QueryKey<Options<ListReportThreadData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListReportThreadData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listReportThread({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listReportThreadInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
 };

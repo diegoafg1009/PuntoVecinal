@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { ClaimGuestTransferData, ClaimGuestTransferErrors, ClaimGuestTransferResponses, CreateGuestTransferData, CreateGuestTransferErrors, CreateGuestTransferResponses, CreateReportContributionData, CreateReportContributionErrors, CreateReportContributionResponses, CreateReportData, CreateReportErrors, CreateReportResponses, FindSimilarReportsData, FindSimilarReportsErrors, FindSimilarReportsResponses, GetHealthzData, GetHealthzErrors, GetHealthzResponses, GetMeData, GetMeErrors, GetMeResponses, GetReportData, GetReportErrors, GetReportMapData, GetReportMapErrors, GetReportMapResponses, GetReportResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListMyReportsData, ListMyReportsErrors, ListMyReportsResponses, ListReportContributionsData, ListReportContributionsErrors, ListReportContributionsResponses, ListReportsData, ListReportsErrors, ListReportsResponses, SearchReportsData, SearchReportsErrors, SearchReportsResponses, SupportReportData, SupportReportErrors, SupportReportResponses, UnsupportReportData, UnsupportReportErrors, UnsupportReportResponses } from './types.gen';
+import type { ClaimGuestTransferData, ClaimGuestTransferErrors, ClaimGuestTransferResponses, CreateGuestTransferData, CreateGuestTransferErrors, CreateGuestTransferResponses, CreateReportCommentData, CreateReportCommentErrors, CreateReportCommentResponses, CreateReportContributionData, CreateReportContributionErrors, CreateReportContributionResponses, CreateReportData, CreateReportErrors, CreateReportResponses, FindSimilarReportsData, FindSimilarReportsErrors, FindSimilarReportsResponses, GetHealthzData, GetHealthzErrors, GetHealthzResponses, GetMeData, GetMeErrors, GetMeResponses, GetReportData, GetReportErrors, GetReportMapData, GetReportMapErrors, GetReportMapResponses, GetReportResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListMyReportsData, ListMyReportsErrors, ListMyReportsResponses, ListReportContributionsData, ListReportContributionsErrors, ListReportContributionsResponses, ListReportsData, ListReportsErrors, ListReportsResponses, ListReportThreadData, ListReportThreadErrors, ListReportThreadResponses, SearchReportsData, SearchReportsErrors, SearchReportsResponses, SupportReportData, SupportReportErrors, SupportReportResponses, UnsupportReportData, UnsupportReportErrors, UnsupportReportResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -206,4 +206,30 @@ export const createReportContribution = <ThrowOnError extends boolean = false>(o
         'Content-Type': null,
         ...options.headers
     }
+});
+
+/**
+ * Add a comment to a report
+ *
+ * Adds a public comment (a text with an optional author name) to a report. It does not mark "También me afecta" and does not change the affected count. The session that wrote it is never returned. One neighbor can add at most 20 comments in any 10-minute window.
+ */
+export const createReportComment = <ThrowOnError extends boolean = false>(options: Options<CreateReportCommentData, ThrowOnError>): RequestResult<CreateReportCommentResponses, CreateReportCommentErrors, ThrowOnError> => (options.client ?? client).post<CreateReportCommentResponses, CreateReportCommentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/reports/{id}/comments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the aportes and comments of a report together
+ *
+ * Returns the aportes and the comments of a report in one list, from oldest to newest, in pages. Pass the `nextCursor` of a page as `cursor` to get the following one. The session that wrote an item is never returned.
+ */
+export const listReportThread = <ThrowOnError extends boolean = false>(options: Options<ListReportThreadData, ThrowOnError>): RequestResult<ListReportThreadResponses, ListReportThreadErrors, ThrowOnError> => (options.client ?? client).get<ListReportThreadResponses, ListReportThreadErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/reports/{id}/thread',
+    ...options
 });

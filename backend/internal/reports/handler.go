@@ -29,8 +29,9 @@ const (
 	// maxContributionBytes caps the multipart body of an aporte: one photo plus
 	// room for the text fields.
 	maxContributionBytes = MaxPhotoBytes + 64<<10
-	// maxJSONBytes caps the JSON body of the similar-reports check: up to 1100
-	// characters of text, at most 4 bytes each, plus the coordinates.
+	// maxJSONBytes caps the JSON body of the similar-reports check (up to 1100
+	// characters of text, at most 4 bytes each, plus the coordinates) and of a
+	// comment (500 characters of text and 40 of name).
 	maxJSONBytes = 16 << 10
 )
 
@@ -254,6 +255,7 @@ func (h *Handler) GetReport(ctx context.Context, req api.GetReportRequestObject)
 
 		AffectedCount:     r.AffectedCount,
 		ContributionCount: r.ContributionCount,
+		CommentCount:      r.CommentCount,
 		Support:           api.SupportState(r.Support),
 	}, nil
 }
@@ -448,6 +450,94 @@ func (h *Handler) CreateReportContribution(ctx context.Context, req api.CreateRe
 	}), nil
 }
 
+// CreateReportComment implements the createReportComment operation of the
+// contract. The auth middleware hides the body from the contract validator, so
+// the service validates every field.
+func (h *Handler) CreateReportComment(ctx context.Context, req api.CreateReportCommentRequestObject) (api.CreateReportCommentResponseObject, error) {
+	authorID, err := callerID(ctx)
+	if errors.Is(err, errNoClaims) {
+		return api.CreateReportComment401TextResponse("unauthorized"), nil
+	} else if err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return api.CreateReportComment400TextResponse("invalid body"), nil
+	}
+
+	in := CommentInput{ReportID: req.Id, AuthorID: authorID, Text: req.Body.Text}
+	if req.Body.AuthorName != nil {
+		in.AuthorName = *req.Body.AuthorName
+	}
+	created, err := h.service.AddComment(ctx, in)
+	var limit *TooManyCommentsError
+	switch {
+	case errors.As(err, &limit):
+		wait := int(math.Ceil(limit.RetryAfter.Seconds()))
+		return api.CreateReportComment429TextResponse{
+			Body:    "too many comments",
+			Headers: api.CreateReportComment429ResponseHeaders{RetryAfter: &wait},
+		}, nil
+	case errors.Is(err, ErrNotFound):
+		return api.CreateReportComment404TextResponse("not found"), nil
+	case errors.Is(err, ErrInvalidReport):
+		return api.CreateReportComment400TextResponse(err.Error()), nil
+	case err != nil:
+		return nil, err
+	}
+	return api.CreateReportComment201JSONResponse(api.Comment{
+		Id:         created.ID,
+		Text:       created.Text,
+		AuthorName: optional(created.AuthorName),
+		CreatedAt:  created.CreatedAt,
+	}), nil
+}
+
+// ListReportThread implements the listReportThread operation of the contract.
+func (h *Handler) ListReportThread(ctx context.Context, req api.ListReportThreadRequestObject) (api.ListReportThreadResponseObject, error) {
+	if _, err := callerID(ctx); errors.Is(err, errNoClaims) {
+		return api.ListReportThread401TextResponse("unauthorized"), nil
+	} else if err != nil {
+		return nil, err
+	}
+	in := ListThreadInput{ReportID: req.Id}
+	if req.Params.Cursor != nil {
+		in.Cursor = *req.Params.Cursor
+	}
+	if req.Params.Limit != nil {
+		in.Limit = *req.Params.Limit
+	}
+
+	page, err := h.service.ListThread(ctx, in)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		return api.ListReportThread404TextResponse("not found"), nil
+	case errors.Is(err, ErrInvalidReport), errors.Is(err, ErrInvalidCursor):
+		return api.ListReportThread400TextResponse(err.Error()), nil
+	case err != nil:
+		return nil, err
+	}
+
+	items := make([]api.ThreadItem, len(page.Items))
+	for i, it := range page.Items {
+		kind := api.ThreadItemKindAporte
+		if it.Kind == ThreadComment {
+			kind = api.ThreadItemKindComment
+		}
+		items[i] = api.ThreadItem{
+			Kind:       kind,
+			Id:         it.ID,
+			Text:       it.Text,
+			AuthorName: optional(it.AuthorName),
+			CreatedAt:  it.CreatedAt,
+			PhotoUrl:   optional(it.PhotoURL),
+		}
+	}
+	return api.ListReportThread200JSONResponse(api.ThreadPage{
+		Items:      items,
+		NextCursor: optional(page.NextCursor),
+	}), nil
+}
+
 func toAPIContribution(c ContributionDTO) api.Contribution {
 	return api.Contribution{
 		Id:         c.ID,
@@ -602,7 +692,7 @@ func readContributionForm(mr *multipart.Reader) (ContributionInput, error) {
 type limitedBodyKey struct{}
 
 // bodyLimit is the largest body each operation accepts: an aporte carries one
-// photo, the similar-reports check only a short JSON text, and a report up to
+// photo, the similar-reports check and a comment only a short JSON text, and a report up to
 // three photos.
 func bodyLimit(r *http.Request) int64 {
 	if r.Method != http.MethodPost {
@@ -611,7 +701,7 @@ func bodyLimit(r *http.Request) int64 {
 	switch {
 	case strings.HasSuffix(r.URL.Path, "/contributions"):
 		return maxContributionBytes
-	case r.URL.Path == "/reports/similar":
+	case r.URL.Path == "/reports/similar", strings.HasSuffix(r.URL.Path, "/comments"):
 		return maxJSONBytes
 	}
 	return maxRequestBytes
