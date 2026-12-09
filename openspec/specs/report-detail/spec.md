@@ -52,7 +52,7 @@ The API SHALL return each photo as a temporary signed link that expires after on
 - **THEN** the storage refuses it
 
 ### Requirement: The report page shows the report
-The report page SHALL show the report's photos, category, status, title, author, publication date, place reference and details, then the «También me afecta» and «Aportar» buttons, the place on a map, and «Aportes y comentarios · N», where N counts aportes and comments, with one thread of both, oldest first, and the comment input, for any neighbor with or without an account. In the thread, each aporte SHALL carry the label «Aporte» and its photo when it has one. Parts the report does not have (details, reference) SHALL NOT be shown empty.
+The report page SHALL show the report's photos, category, status, title, author, publication date, place reference and details, then the «También me afecta» and «Aportar» buttons, the place on a map, and the thread of aportes and comments with the comment input, for any neighbor with or without an account. Parts the report does not have (details, reference) SHALL NOT be shown empty.
 
 #### Scenario: Open a report
 - **GIVEN** a report in Limpieza, «Publicado», published 2 hours ago by «Rosa», with the reference «Jr. Ejemplo cdra. 3», details, 2 photos, 14 affected, 3 aportes and 2 comments
@@ -79,6 +79,19 @@ The report page SHALL show the report's photos, category, status, title, author,
 #### Scenario: Status labels
 - **WHEN** the page shows the status
 - **THEN** it uses the same Spanish labels as the cards of Inicio
+
+### Requirement: The report page shows aportes and comments in one thread
+Below the map, the report page SHALL show «Aportes y comentarios · N», where N counts aportes and comments, then one thread of both, oldest first, and the comment input. Each aporte SHALL carry the label «Aporte» and its photo when it has one; a comment SHALL carry neither.
+
+#### Scenario: Count of both
+- **GIVEN** a report with 3 aportes and 2 comments
+- **WHEN** a neighbor opens its page
+- **THEN** the thread is titled «Aportes y comentarios · 5»
+
+#### Scenario: Oldest first
+- **GIVEN** a comment written before an aporte on the same report
+- **WHEN** a neighbor opens its page
+- **THEN** the comment comes first in the thread and the aporte after it, labeled «Aporte»
 
 ### Requirement: A report without an author name shows «Vecino anónimo»
 The report page SHALL show «Vecino anónimo» as the author of a report that has no author name.
