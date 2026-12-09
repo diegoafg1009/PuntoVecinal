@@ -34,6 +34,10 @@ paths:
                 example: database unavailable
   /me:
     $ref: ./modules/auth.yaml#/paths/~1me
+  /me/guest-transfers:
+    $ref: ./modules/auth.yaml#/paths/~1me~1guest-transfers
+  /me/guest-transfers/claim:
+    $ref: ./modules/auth.yaml#/paths/~1me~1guest-transfers~1claim
   /categories:
     $ref: ./modules/categories.yaml#/paths/~1categories
   /reports:

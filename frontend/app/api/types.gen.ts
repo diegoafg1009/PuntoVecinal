@@ -9,6 +9,18 @@ export type Me = {
     isAnonymous: boolean;
 };
 
+export type GuestTransfer = {
+    /**
+     * Opaque single-use value to claim from an account.
+     */
+    ticket: string;
+    expiresAt: string;
+};
+
+export type ClaimGuestTransferRequest = {
+    ticket: string;
+};
+
 export type Category = {
     /**
      * Stable identifier of the category.
@@ -313,6 +325,72 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type CreateGuestTransferData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/guest-transfers';
+};
+
+export type CreateGuestTransferErrors = {
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The caller has an account; only anonymous sessions get tickets.
+     */
+    403: string;
+};
+
+export type CreateGuestTransferError = CreateGuestTransferErrors[keyof CreateGuestTransferErrors];
+
+export type CreateGuestTransferResponses = {
+    /**
+     * The ticket and its expiry time.
+     */
+    201: GuestTransfer;
+};
+
+export type CreateGuestTransferResponse = CreateGuestTransferResponses[keyof CreateGuestTransferResponses];
+
+export type ClaimGuestTransferData = {
+    body: ClaimGuestTransferRequest;
+    path?: never;
+    query?: never;
+    url: '/me/guest-transfers/claim';
+};
+
+export type ClaimGuestTransferErrors = {
+    /**
+     * The body is malformed, or the ticket is empty or too long.
+     */
+    400: string;
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+    /**
+     * The caller is anonymous; only accounts can claim tickets.
+     */
+    403: string;
+    /**
+     * The ticket is unknown, already used or expired.
+     */
+    404: string;
+};
+
+export type ClaimGuestTransferError = ClaimGuestTransferErrors[keyof ClaimGuestTransferErrors];
+
+export type ClaimGuestTransferResponses = {
+    /**
+     * The guest activity now belongs to the caller.
+     */
+    204: void;
+};
+
+export type ClaimGuestTransferResponse = ClaimGuestTransferResponses[keyof ClaimGuestTransferResponses];
 
 export type ListCategoriesData = {
     body?: never;

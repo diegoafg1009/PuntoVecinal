@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateReportContributionData, CreateReportContributionErrors, CreateReportContributionResponses, CreateReportData, CreateReportErrors, CreateReportResponses, FindSimilarReportsData, FindSimilarReportsErrors, FindSimilarReportsResponses, GetHealthzData, GetHealthzErrors, GetHealthzResponses, GetMeData, GetMeErrors, GetMeResponses, GetReportData, GetReportErrors, GetReportMapData, GetReportMapErrors, GetReportMapResponses, GetReportResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListReportContributionsData, ListReportContributionsErrors, ListReportContributionsResponses, ListReportsData, ListReportsErrors, ListReportsResponses, SearchReportsData, SearchReportsErrors, SearchReportsResponses, SupportReportData, SupportReportErrors, SupportReportResponses, UnsupportReportData, UnsupportReportErrors, UnsupportReportResponses } from './types.gen';
+import type { ClaimGuestTransferData, ClaimGuestTransferErrors, ClaimGuestTransferResponses, CreateGuestTransferData, CreateGuestTransferErrors, CreateGuestTransferResponses, CreateReportContributionData, CreateReportContributionErrors, CreateReportContributionResponses, CreateReportData, CreateReportErrors, CreateReportResponses, FindSimilarReportsData, FindSimilarReportsErrors, FindSimilarReportsResponses, GetHealthzData, GetHealthzErrors, GetHealthzResponses, GetMeData, GetMeErrors, GetMeResponses, GetReportData, GetReportErrors, GetReportMapData, GetReportMapErrors, GetReportMapResponses, GetReportResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListReportContributionsData, ListReportContributionsErrors, ListReportContributionsResponses, ListReportsData, ListReportsErrors, ListReportsResponses, SearchReportsData, SearchReportsErrors, SearchReportsResponses, SupportReportData, SupportReportErrors, SupportReportResponses, UnsupportReportData, UnsupportReportErrors, UnsupportReportResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -34,6 +34,32 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/me',
     ...options
+});
+
+/**
+ * Issue a guest transfer ticket
+ *
+ * Issues an opaque, single-use ticket that expires after one hour, tied to the caller's anonymous session. Claiming it from an account moves what that session did to the account.
+ */
+export const createGuestTransfer = <ThrowOnError extends boolean = false>(options?: Options<CreateGuestTransferData, ThrowOnError>): RequestResult<CreateGuestTransferResponses, CreateGuestTransferErrors, ThrowOnError> => (options?.client ?? client).post<CreateGuestTransferResponses, CreateGuestTransferErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/guest-transfers',
+    ...options
+});
+
+/**
+ * Claim a guest transfer ticket
+ *
+ * Moves the reports, aportes and support of the ticket's anonymous session to the caller's account in one transaction, and marks the ticket as used. A ticket of the caller's own user id succeeds and changes nothing.
+ */
+export const claimGuestTransfer = <ThrowOnError extends boolean = false>(options: Options<ClaimGuestTransferData, ThrowOnError>): RequestResult<ClaimGuestTransferResponses, ClaimGuestTransferErrors, ThrowOnError> => (options.client ?? client).post<ClaimGuestTransferResponses, ClaimGuestTransferErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/guest-transfers/claim',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

@@ -64,6 +64,13 @@ type Category struct {
 	Position int16  `json:"position"`
 }
 
+type GuestTransfer struct {
+	TokenHash []byte             `json:"token_hash"`
+	UserID    pgtype.UUID        `json:"user_id"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	UsedAt    pgtype.Timestamptz `json:"used_at"`
+}
+
 type Report struct {
 	ID           pgtype.UUID        `json:"id"`
 	AuthorID     pgtype.UUID        `json:"author_id"`

@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/vue-query';
 
 import { client } from '../client.gen';
-import { createReport, createReportContribution, findSimilarReports, getHealthz, getMe, getReport, getReportMap, listCategories, listReportContributions, listReports, type Options, searchReports, supportReport, unsupportReport } from '../sdk.gen';
-import type { CreateReportContributionData, CreateReportContributionError, CreateReportContributionResponse, CreateReportData, CreateReportError, CreateReportResponse, FindSimilarReportsData, FindSimilarReportsError, FindSimilarReportsResponse, GetHealthzData, GetHealthzError, GetMeData, GetMeError, GetMeResponse, GetReportData, GetReportError, GetReportMapData, GetReportMapError, GetReportMapResponse, GetReportResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListReportContributionsData, ListReportContributionsError, ListReportContributionsResponse, ListReportsData, ListReportsError, ListReportsResponse, SearchReportsData, SearchReportsError, SearchReportsResponse, SupportReportData, SupportReportError, SupportReportResponse, UnsupportReportData, UnsupportReportError, UnsupportReportResponse } from '../types.gen';
+import { claimGuestTransfer, createGuestTransfer, createReport, createReportContribution, findSimilarReports, getHealthz, getMe, getReport, getReportMap, listCategories, listReportContributions, listReports, type Options, searchReports, supportReport, unsupportReport } from '../sdk.gen';
+import type { ClaimGuestTransferData, ClaimGuestTransferError, ClaimGuestTransferResponse, CreateGuestTransferData, CreateGuestTransferError, CreateGuestTransferResponse, CreateReportContributionData, CreateReportContributionError, CreateReportContributionResponse, CreateReportData, CreateReportError, CreateReportResponse, FindSimilarReportsData, FindSimilarReportsError, FindSimilarReportsResponse, GetHealthzData, GetHealthzError, GetMeData, GetMeError, GetMeResponse, GetReportData, GetReportError, GetReportMapData, GetReportMapError, GetReportMapResponse, GetReportResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListReportContributionsData, ListReportContributionsError, ListReportContributionsResponse, ListReportsData, ListReportsError, ListReportsResponse, SearchReportsData, SearchReportsError, SearchReportsResponse, SupportReportData, SupportReportError, SupportReportResponse, UnsupportReportData, UnsupportReportError, UnsupportReportResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -78,6 +78,44 @@ export const getMeOptions = (options?: Options<GetMeData>) => queryOptions<GetMe
     },
     queryKey: getMeQueryKey(options)
 });
+
+/**
+ * Issue a guest transfer ticket
+ *
+ * Issues an opaque, single-use ticket that expires after one hour, tied to the caller's anonymous session. Claiming it from an account moves what that session did to the account.
+ */
+export const createGuestTransferMutation = (options?: Partial<Options<CreateGuestTransferData>>): UseMutationOptions<CreateGuestTransferResponse, CreateGuestTransferError, Options<CreateGuestTransferData>> => {
+    const mutationOptions: UseMutationOptions<CreateGuestTransferResponse, CreateGuestTransferError, Options<CreateGuestTransferData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createGuestTransfer({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Claim a guest transfer ticket
+ *
+ * Moves the reports, aportes and support of the ticket's anonymous session to the caller's account in one transaction, and marks the ticket as used. A ticket of the caller's own user id succeeds and changes nothing.
+ */
+export const claimGuestTransferMutation = (options?: Partial<Options<ClaimGuestTransferData>>): UseMutationOptions<ClaimGuestTransferResponse, ClaimGuestTransferError, Options<ClaimGuestTransferData>> => {
+    const mutationOptions: UseMutationOptions<ClaimGuestTransferResponse, ClaimGuestTransferError, Options<ClaimGuestTransferData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await claimGuestTransfer({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const listCategoriesQueryKey = (options?: Options<ListCategoriesData>) => createQueryKey('listCategories', options);
 

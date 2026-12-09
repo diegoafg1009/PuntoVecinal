@@ -29,7 +29,7 @@ func (s *Server) RegisterRoutes() (http.Handler, error) {
 	if err := system.Register(r, s.verifier, s.db); err != nil {
 		return nil, err
 	}
-	if err := authmodule.Register(r, s.verifier); err != nil {
+	if err := authmodule.Register(r, s.verifier, s.accounts); err != nil {
 		return nil, err
 	}
 	if err := categories.Register(r, s.verifier, s.categories); err != nil {

@@ -2,14 +2,9 @@
 definePageMeta({ layout: 'blank' })
 
 const session = useSessionStore()
-const toast = useToast()
 
 const loading = ref(false)
 const failed = ref(false)
-
-function showLoginSoon() {
-  toast.add({ title: 'Próximamente', description: 'El inicio de sesión aún no está disponible.', icon: 'i-lucide-clock' })
-}
 
 async function continueAsGuest() {
   loading.value = true
@@ -65,7 +60,7 @@ async function continueAsGuest() {
           color="neutral"
           variant="outline"
           block
-          @click="showLoginSoon"
+          to="/login"
         />
 
         <p class="text-center text-[11px] text-muted">

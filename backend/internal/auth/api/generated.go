@@ -14,11 +14,25 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// ClaimGuestTransferRequest defines model for ClaimGuestTransferRequest.
+type ClaimGuestTransferRequest struct {
+	Ticket string `json:"ticket"`
+}
+
+// GuestTransfer defines model for GuestTransfer.
+type GuestTransfer struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Ticket Opaque single-use value to claim from an account.
+	Ticket string `json:"ticket"`
+}
 
 // Me defines model for Me.
 type Me struct {
@@ -26,11 +40,20 @@ type Me struct {
 	IsAnonymous bool               `json:"isAnonymous"`
 }
 
+// ClaimGuestTransferJSONRequestBody defines body for ClaimGuestTransfer for application/json ContentType.
+type ClaimGuestTransferJSONRequestBody = ClaimGuestTransferRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetMe Current caller
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// CreateGuestTransfer Issue a guest transfer ticket
+	// (POST /me/guest-transfers)
+	CreateGuestTransfer(w http.ResponseWriter, r *http.Request)
+	// ClaimGuestTransfer Claim a guest transfer ticket
+	// (POST /me/guest-transfers/claim)
+	ClaimGuestTransfer(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -40,6 +63,18 @@ type Unimplemented struct{}
 // GetMe Current caller
 // (GET /me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateGuestTransfer Issue a guest transfer ticket
+// (POST /me/guest-transfers)
+func (_ Unimplemented) CreateGuestTransfer(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClaimGuestTransfer Claim a guest transfer ticket
+// (POST /me/guest-transfers/claim)
+func (_ Unimplemented) ClaimGuestTransfer(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -57,6 +92,34 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateGuestTransfer operation middleware
+func (siw *ServerInterfaceWrapper) CreateGuestTransfer(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateGuestTransfer(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClaimGuestTransfer operation middleware
+func (siw *ServerInterfaceWrapper) ClaimGuestTransfer(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClaimGuestTransfer(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -182,6 +245,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me", wrapper.GetMe)
 	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/guest-transfers", wrapper.CreateGuestTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/guest-transfers/claim", wrapper.ClaimGuestTransfer)
+	})
 
 	return r
 }
@@ -220,11 +289,120 @@ func (response GetMe401TextResponse) VisitGetMeResponse(w http.ResponseWriter) e
 	return err
 }
 
+type CreateGuestTransferRequestObject struct {
+}
+
+type CreateGuestTransferResponseObject interface {
+	VisitCreateGuestTransferResponse(w http.ResponseWriter) error
+}
+
+type CreateGuestTransfer201JSONResponse GuestTransfer
+
+func (response CreateGuestTransfer201JSONResponse) VisitCreateGuestTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGuestTransfer401TextResponse UnauthorizedTextResponse
+
+func (response CreateGuestTransfer401TextResponse) VisitCreateGuestTransferResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(401)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type CreateGuestTransfer403TextResponse string
+
+func (response CreateGuestTransfer403TextResponse) VisitCreateGuestTransferResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(403)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type ClaimGuestTransferRequestObject struct {
+	Body *ClaimGuestTransferJSONRequestBody
+}
+
+type ClaimGuestTransferResponseObject interface {
+	VisitClaimGuestTransferResponse(w http.ResponseWriter) error
+}
+
+type ClaimGuestTransfer204Response struct {
+}
+
+func (response ClaimGuestTransfer204Response) VisitClaimGuestTransferResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ClaimGuestTransfer400TextResponse string
+
+func (response ClaimGuestTransfer400TextResponse) VisitClaimGuestTransferResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(400)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type ClaimGuestTransfer401TextResponse UnauthorizedTextResponse
+
+func (response ClaimGuestTransfer401TextResponse) VisitClaimGuestTransferResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(401)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type ClaimGuestTransfer403TextResponse string
+
+func (response ClaimGuestTransfer403TextResponse) VisitClaimGuestTransferResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(403)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type ClaimGuestTransfer404TextResponse string
+
+func (response ClaimGuestTransfer404TextResponse) VisitClaimGuestTransferResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(404)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetMe Current caller
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// CreateGuestTransfer Issue a guest transfer ticket
+	// (POST /me/guest-transfers)
+	CreateGuestTransfer(ctx context.Context, request CreateGuestTransferRequestObject) (CreateGuestTransferResponseObject, error)
+	// ClaimGuestTransfer Claim a guest transfer ticket
+	// (POST /me/guest-transfers/claim)
+	ClaimGuestTransfer(ctx context.Context, request ClaimGuestTransferRequestObject) (ClaimGuestTransferResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -290,23 +468,87 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// CreateGuestTransfer operation middleware
+func (sh *strictHandler) CreateGuestTransfer(w http.ResponseWriter, r *http.Request) {
+	var request CreateGuestTransferRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateGuestTransfer(ctx, request.(CreateGuestTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateGuestTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateGuestTransferResponseObject); ok {
+		if err := validResponse.VisitCreateGuestTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ClaimGuestTransfer operation middleware
+func (sh *strictHandler) ClaimGuestTransfer(w http.ResponseWriter, r *http.Request) {
+	var request ClaimGuestTransferRequestObject
+
+	var body ClaimGuestTransferJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ClaimGuestTransfer(ctx, request.(ClaimGuestTransferRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClaimGuestTransfer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClaimGuestTransferResponseObject); ok {
+		if err := validResponse.VisitClaimGuestTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"dFNNb+Q2DP0rAtujMZ7t9uRbUGCLFAgadLftIZgDx+aMubUllaLSTAL/94Ky53OzF8Ok/ain9/jeoA1j",
-	"DJ68JmjeQCjF4BOV4k+PWfsg/Eqd1W3wSl7tVelF6zgge6tS29OI9kYvOMaBoIF8Ca5AD9G6SYX9HqZp",
-	"qqCj1ApH5eChgS89OQ3/kHec3Mgpsd9Xjl4iC3UuiGP/jAN3KzDsfGJh+UD2jBIiifLMnAvfXZAR1bhk",
-	"fodDBZzufPCHMeSCWr5vQxgIfTlH6N9sBKB5gjLjErI5jQzbr9TqzIzaLKyHz8ZwZrMlFJK7rP25+nTk",
-	"9tvfX+BWi8854hYTOWxbSmnWpXI7CaND7/DIwGRBJ7TnpGQyJUqJg1/BolC5TjnvfP1eNc4GsN8FY3R9",
-	"+N3jvdsFcdqTe8xeg/uLWvY4uJaVX8k7oRhE2e9dHFBNZTtQWYvx15i7x3uo4JkkzdPXqw+rtWkfInmM",
-	"DA18XK1XH6GCiNoXveoWlfZBZjOnCuqecND+danG4vie9Fvyf5Bm8amQz4nEcefQd+6/nrSn+VKLSLZn",
-	"JyUrp2i7VyS2n55JeMfUuZMXxQS7qC0a2nn3HTTwK+kDQXWdnJ/W65vAYIwDtwVWf03hJjY/Cu2ggR/q",
-	"cxrr+WuqH+h7cbGAkVcbS51rcRhIVqbtz+sP35t6ollfpbtsbh5HlAM08EsWIa/LSPMW98kiYAjY2M/1",
-	"vARHg5aqHjHedBKhtP1tk0ceUG66b9xN77Rqk1F4m+3q6b0fUo5W2aeLBELzdJ29p820Od3ldnN+P7qK",
-	"gyPfxcBek9ntscQoHZLSCFN1C7zvzAM9uLArm3P04YQson2L+8Qv1C1ZcueNvwCem+/AH/N24NRbCm3B",
-	"hbCzd0+877dBlsGX45YOTJvp/wEA",
+	"vFdRb9s2EP4rB27AXlTbafsweE9ZgBYZFixou+2hyMNZOktsJFLlHZO4gf/7cJRsS5YDJFuxJ5uUyLv7",
+	"vu8+Uo8m903rHTlhs3w0gbj1jikN/nQYpfLBfqNCx7l3Qk70r9CDzNsardMR5xU1qP/oAZu2JrM0cbg4",
+	"M7JpdZYlWFea7XabmYI4D7YV651Zmk8VgfhbcmAZGstsXZkBPbQ2UAE+gHV3WNtiZnRtFzFleVGjbd5H",
+	"YvkU0PGawgf6qkN92AbfUhDbFSQ2v6U03+DD7+RKqczy7PXP0/QyE+hr1NBm+Xm37mb/nl99oVzMNjOj",
+	"wNOIXf58noKufWhQzNIUKPRKbENTYLJBkmOA/mjxayRQXGp6FZngDuuooEGuEMA6+AbQAea5j05m5pll",
+	"ZYMsT5V4RdO6bDEqKEZbnKrF8rnzbtP42OHfPV95XxO6ST5pj+GSaTZKPeUxWNl8VAl02awIA4XzKNVh",
+	"9G6X229/fzLHYvsYW1whk2JFzJ3wsgOCuwxUdwiBSstCqkMmZuvdzPQSTOWkeIfyK5G2U7h1az8l8vz6",
+	"EtY+gFQE19GJh78otw5ryK3Yb+QgUOuDWFdCW6MoyolMK6mzxmvOry9NZu4ocLf7YnY2Wyj2viWHrTVL",
+	"82a2mL0xmWlRqoTXPEeh0oeOzG1m5hVhLdW3ftQkxstTKvxAEoPjlHxkCmALQFfAfUVSUVdUD5I28h7J",
+	"DAS1uRPE+tIdBbu2VMCei0SCFqpCQ413WZileU9yRSYbW9PrxeLIkbBta5unZfMv7I986cdAa7M0P8wP",
+	"djfvnvL8ip7yI3UwcqLbUgE51jWFmWL7dnH21K77NOcj+0zKjU2DYWOW5iKGQE76LZVbLFlbQFeYm21H",
+	"wrxUc3klvbukwlvPJ1i5ZI6kaINPLpENbaJrc5AKpfdTBlwLBfCOoPIxZCDKhPjETJfUTwPy9rKHZLYq",
+	"TCvHfgONvyOG+wr7WP0iKOx+64E1jUm+CIRCYzOdUH723SgfB3rqNOpwU3Vb4Q66Daht/1sN6KI3Lz5J",
+	"vas3Uy4YcnSQJ9wAYScS2Jv6s07cjmuokAdM/gJPhSxJ+gA8O5J0kiAgJM2eSuc5Cp+nk+xpnV8liamS",
+	"OovkDFB/k/YL4NjqCPw6vdPFPiXkqdR7DVuXmiIlhLlGzdLODYZbHmwKyGp/xQzOdzN+Pd7S37u9Q3LM",
+	"c6KiyzKv0JXE4LxU1pUnmmFyozHdQUksv/pi893a4Omr03Z8NkuItJ3049spQaqpTgGK3p2VDTh/Dyuq",
+	"vSt5DHvfRYsXN0R/E3yh1Fe+2KS7JdZ6olKRQX8I9wRaBmpa2aRp70FT/n87fWCmlmEH/+GG91/bfHgg",
+	"75q8i9e7SYpyaHCt4u2LqzjKUXUOax/d8z8D9nxEd+v8vfZgHQiLTeo55af/Ljg2oYsepheYUG8k/c2n",
+	"H80bbI9mmDDk1fGkbWyN4Wj20RbbE1NzRTHYVdRS+dQLvX/po8FF1yw/j6+4n2+2N/tapp8JvZVgDeSK",
+	"1lunXGbGYbqt8oaFGrPNJneIgpxow46MbLAygTZd984+UNH7MRwuloOFh8kTy6/jqrasRpjMUWnW/45s",
+	"Wa186DcebtfPmO3N9p8BAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	authmodule "github.com/diegoafg1009/PuntoVecinal/backend/internal/auth"
+	authrepo "github.com/diegoafg1009/PuntoVecinal/backend/internal/auth/repository"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/categories"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/categories/repository"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/auth"
@@ -21,6 +23,7 @@ type Server struct {
 	port int
 
 	db         system.Pinger
+	accounts   authmodule.Repository
 	categories categories.Repository
 	reports    reports.Repository
 	photos     reports.PhotoStore
@@ -35,6 +38,7 @@ func NewServer(cfg config.Config, db *pgxpool.Pool, verifier auth.RequestVerifie
 	s := &Server{
 		port:       cfg.App.Port,
 		db:         db,
+		accounts:   authrepo.NewPgRepository(db),
 		categories: repository.NewPgRepository(db),
 		reports:    reportsrepo.NewPgRepository(db),
 		photos:     storage.NewS3(cfg.S3),

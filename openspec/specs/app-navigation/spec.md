@@ -51,14 +51,6 @@ The app SHALL offer the same sections on mobile and on desktop, and the same add
 - **WHEN** the window changes between mobile and desktop width
 - **THEN** they stay on Avisos and the navigation switches to the bar of that width
 
-### Requirement: Sections without content show «Próximamente»
-Until its own story lands, Perfil SHALL open and show «Próximamente».
-
-#### Scenario: Open a section not built yet
-- **WHEN** the neighbor opens Perfil
-- **THEN** the section opens with the message «Próximamente»
-- **AND** the navigation stays visible
-
 ### Requirement: Welcome screen has no navigation
 The app SHALL NOT show any navigation bar on the welcome screen.
 
@@ -82,3 +74,10 @@ The bottom bar and the desktop header SHALL show Mapa as an available section. T
 #### Scenario: Open the map address
 - **WHEN** the neighbor opens the Mapa address from a link or by typing it
 - **THEN** Mapa opens
+
+### Requirement: Sign-in screens have no navigation
+The app SHALL NOT show any navigation bar on the sign-in screen nor on the screen that finishes a sign-in.
+
+#### Scenario: Sign-in screen
+- **WHEN** the neighbor is on «Iniciar sesión»
+- **THEN** no top bar, bottom bar or header is shown

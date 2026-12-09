@@ -46,6 +46,7 @@ interface StoredDraft {
   location: DraftLocation | null
   reference: string
   authorName: string
+  postAnonymously: boolean
   photoIds: string[]
 }
 
@@ -64,7 +65,7 @@ function readStored(): Partial<StoredDraft> {
     if (!raw) return {}
     const data: unknown = JSON.parse(raw)
     if (typeof data !== 'object' || data === null) return {}
-    const { category, title, details, step, location, reference, authorName, photoIds } = data as Record<string, unknown>
+    const { category, title, details, step, location, reference, authorName, postAnonymously, photoIds } = data as Record<string, unknown>
     const place = typeof location === 'object' && location !== null ? location as Record<string, unknown> : null
     return {
       ...(typeof category === 'string' && { category }),
@@ -74,6 +75,7 @@ function readStored(): Partial<StoredDraft> {
       ...(place && isCoordinate(place.lat, 90) && isCoordinate(place.lng, 180) && { location: { lat: place.lat, lng: place.lng } }),
       ...(typeof reference === 'string' && { reference: reference.slice(0, REFERENCE_MAX_LENGTH) }),
       ...(typeof authorName === 'string' && { authorName: authorName.slice(0, AUTHOR_NAME_MAX_LENGTH) }),
+      ...(typeof postAnonymously === 'boolean' && { postAnonymously }),
       ...(Array.isArray(photoIds) && { photoIds: photoIds.filter((id): id is string => typeof id === 'string').slice(0, PHOTO_MAX_COUNT) })
     }
   } catch {
@@ -100,6 +102,8 @@ export const useReportDraftStore = defineStore('reportDraft', () => {
   const reference = ref(stored.reference ?? '')
   /** Public name chosen on step 3; empty means the report appears as «Vecino anónimo». */
   const authorName = ref(stored.authorName ?? '')
+  /** With an account: «Reportar como anónimo» is on. Kept so leaving step 3 does not turn it off. */
+  const postAnonymously = ref(stored.postAnonymously ?? false)
   const photos = ref<DraftPhoto[]>([])
   /** False until the stored photos have been read back from IndexedDB. */
   const ready = ref(false)
@@ -119,7 +123,7 @@ export const useReportDraftStore = defineStore('reportDraft', () => {
   const storedPhotoIds = stored.photoIds ?? []
 
   // Until the photos are back, keep the stored ids so an early write does not forget them.
-  watch([category, title, details, step, location, reference, authorName, photos, ready], () => {
+  watch([category, title, details, step, location, reference, authorName, postAnonymously, photos, ready], () => {
     writeStored({
       category: category.value,
       title: title.value,
@@ -128,6 +132,7 @@ export const useReportDraftStore = defineStore('reportDraft', () => {
       location: location.value,
       reference: reference.value,
       authorName: authorName.value,
+      postAnonymously: postAnonymously.value,
       photoIds: ready.value ? photos.value.map(photo => photo.id) : storedPhotoIds
     })
   }, { deep: true })
@@ -136,8 +141,15 @@ export const useReportDraftStore = defineStore('reportDraft', () => {
     return { id, blob, url: URL.createObjectURL(blob) }
   }
 
+  /** Set by reset(), so photos still being read back do not return to an emptied draft. */
+  let discarded = false
+
   async function restorePhotos() {
     const available = new Map((await loadStoredPhotos()).map(photo => [photo.id, photo.blob]))
+    if (discarded) {
+      ready.value = true
+      return
+    }
     // Anything not in the stored order is an orphan from an earlier session.
     photos.value = storedPhotoIds
       .filter(id => available.has(id))
@@ -230,6 +242,7 @@ export const useReportDraftStore = defineStore('reportDraft', () => {
 
   /** Empties the draft; the watcher above overwrites the stored copy with the empty one. */
   function reset() {
+    discarded = true
     category.value = null
     title.value = ''
     details.value = ''
@@ -237,6 +250,7 @@ export const useReportDraftStore = defineStore('reportDraft', () => {
     location.value = null
     reference.value = ''
     authorName.value = ''
+    postAnonymously.value = false
     similar.value = []
     similarOpen.value = false
     joinTarget.value = null
@@ -246,7 +260,7 @@ export const useReportDraftStore = defineStore('reportDraft', () => {
   }
 
   return {
-    category, title, details, step, location, reference, authorName, photos, ready,
+    category, title, details, step, location, reference, authorName, postAnonymously, photos, ready,
     similar, similarOpen, joinTarget, contributionText,
     hasData, validateStep1, validateStep2, publishInput, pruneCategory, addPhotos, removePhoto, setLocation, reset
   }
