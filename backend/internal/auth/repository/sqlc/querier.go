@@ -27,6 +27,7 @@ type Querier interface {
 	DeleteAccountSupportsOnOwnReports(ctx context.Context, target pgtype.UUID) error
 	// Drops guest support on reports the account already supports or authored.
 	DeleteDuplicateGuestSupports(ctx context.Context, arg DeleteDuplicateGuestSupportsParams) error
+	MoveReportComments(ctx context.Context, arg MoveReportCommentsParams) error
 	MoveReportContributions(ctx context.Context, arg MoveReportContributionsParams) error
 	MoveReportSupports(ctx context.Context, arg MoveReportSupportsParams) error
 	MoveReports(ctx context.Context, arg MoveReportsParams) error

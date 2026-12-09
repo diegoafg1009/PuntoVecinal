@@ -118,6 +118,7 @@ func (r *PgRepository) Get(ctx context.Context, id, caller uuid.UUID) (reports.R
 
 		AffectedCount:     int(row.AffectedCount),
 		ContributionCount: int(row.ContributionCount),
+		CommentCount:      int(row.CommentCount),
 		IsAuthor:          row.IsAuthor,
 		Supported:         row.Supported,
 	}
@@ -429,6 +430,71 @@ func (r *PgRepository) ListContributions(ctx context.Context, params reports.Con
 	items := make([]reports.Contribution, len(rows))
 	for i, row := range rows {
 		items[i] = contributionFromRow(params.ReportID, row.ID, row.Text, row.AuthorName, row.PhotoKey, row.CreatedAt)
+	}
+	return items, nil
+}
+
+// CountRecentComments summarizes the comments authorID added since the given
+// time.
+func (r *PgRepository) CountRecentComments(ctx context.Context, authorID uuid.UUID, since time.Time) (reports.RecentReports, error) {
+	row, err := r.queries.CountRecentComments(ctx, sqlc.CountRecentCommentsParams{
+		AuthorID: pgUUID(authorID),
+		Since:    pgtype.Timestamptz{Time: since, Valid: true},
+	})
+	if err != nil {
+		return reports.RecentReports{}, err
+	}
+	recent := reports.RecentReports{Count: int(row.Total)}
+	if row.Oldest.Valid {
+		recent.Oldest = row.Oldest.Time
+	}
+	return recent, nil
+}
+
+// CreateComment stores the comment and returns it as stored, without its
+// author.
+func (r *PgRepository) CreateComment(ctx context.Context, c reports.Comment) (reports.Comment, error) {
+	row, err := r.queries.InsertComment(ctx, sqlc.InsertCommentParams{
+		ID:         pgUUID(c.ID),
+		ReportID:   pgUUID(c.ReportID),
+		AuthorID:   pgUUID(c.AuthorID),
+		AuthorName: pgText(c.AuthorName),
+		Text:       c.Text,
+	})
+	if err != nil {
+		return reports.Comment{}, fmt.Errorf("insert comment: %w", err)
+	}
+	return reports.Comment{
+		ID:         row.ID.Bytes,
+		ReportID:   c.ReportID,
+		AuthorName: row.AuthorName.String,
+		Text:       row.Text,
+		CreatedAt:  row.CreatedAt.Time,
+	}, nil
+}
+
+// ListThread returns up to params.Limit aportes and comments of a report
+// together, oldest first, continuing after the key in params.
+func (r *PgRepository) ListThread(ctx context.Context, params reports.ThreadParams) ([]reports.ThreadItem, error) {
+	arg := sqlc.ListThreadParams{ReportID: pgUUID(params.ReportID), RowLimit: int32(params.Limit)}
+	if params.HasAfter {
+		arg.AfterCreatedAt = pgtype.Timestamptz{Time: params.After, Valid: true}
+		arg.AfterID = pgUUID(params.AfterID)
+	}
+	rows, err := r.queries.ListThread(ctx, arg)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]reports.ThreadItem, len(rows))
+	for i, row := range rows {
+		items[i] = reports.ThreadItem{
+			Kind:       row.Kind,
+			ID:         row.ID.Bytes,
+			AuthorName: row.AuthorName.String,
+			Text:       row.Text,
+			PhotoKey:   row.PhotoKey.String,
+			CreatedAt:  row.CreatedAt.Time,
+		}
 	}
 	return items, nil
 }

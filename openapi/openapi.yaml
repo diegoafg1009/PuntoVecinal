@@ -56,6 +56,10 @@ paths:
     $ref: ./modules/reports.yaml#/paths/~1reports~1{id}~1support
   /reports/{id}/contributions:
     $ref: ./modules/reports.yaml#/paths/~1reports~1{id}~1contributions
+  /reports/{id}/comments:
+    $ref: ./modules/reports.yaml#/paths/~1reports~1{id}~1comments
+  /reports/{id}/thread:
+    $ref: ./modules/reports.yaml#/paths/~1reports~1{id}~1thread
 components:
   securitySchemes:
     bearerAuth:

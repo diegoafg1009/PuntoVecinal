@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { createReportContribution } from '~/api'
-import { getReportQueryKey, listReportContributionsQueryKey } from '~/api/@tanstack/vue-query.gen'
+import { getReportQueryKey, listReportThreadQueryKey } from '~/api/@tanstack/vue-query.gen'
 
 const TOO_MANY_REQUESTS = 429
 
@@ -43,7 +43,7 @@ export function useJoinReport(reportId: () => string, onJoined?: () => void) {
     onSuccess: async (created) => {
       const id = reportId()
       queryClient.invalidateQueries({ queryKey: getReportQueryKey({ path: { id } }) })
-      queryClient.invalidateQueries({ queryKey: listReportContributionsQueryKey({ path: { id } }) })
+      queryClient.invalidateQueries({ queryKey: listReportThreadQueryKey({ path: { id } }) })
       onJoined?.()
       if (session.isAnonymous) saveAccountInvite.value = { reportId: id, kind: 'joined' }
       await navigateTo(`/reports/${id}`, { replace: true })

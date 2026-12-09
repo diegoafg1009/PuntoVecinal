@@ -461,6 +461,100 @@ paths:
               schema:
                 type: string
                 example: too many contributions
+  /reports/{id}/comments:
+    post:
+      operationId: createReportComment
+      summary: Add a comment to a report
+      description: >-
+        Adds a public comment (a text with an optional author name) to a report.
+        It does not mark "También me afecta" and does not change the affected
+        count. The session that wrote it is never returned. One neighbor can add
+        at most 20 comments in any 10-minute window.
+      tags: [reports]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewComment"
+      responses:
+        "201":
+          description: The comment was added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+        "400":
+          description: The text is blank or too long, or the author name is too long.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: text is required
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "404":
+          $ref: ../schemas/common.yaml#/NotFound
+        "429":
+          description: The neighbor added too many comments in a short time.
+          headers:
+            Retry-After:
+              description: Seconds to wait before adding another comment.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: too many comments
+  /reports/{id}/thread:
+    get:
+      operationId: listReportThread
+      summary: List the aportes and comments of a report together
+      description: >-
+        Returns the aportes and the comments of a report in one list, from
+        oldest to newest, in pages. Pass the `nextCursor` of a page as `cursor`
+        to get the following one. The session that wrote an item is never
+        returned.
+      tags: [reports]
+      parameters:
+        - $ref: "#/components/parameters/ReportId"
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor of the page to get, as returned in `nextCursor`.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of items in the page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: A page of the thread, possibly empty.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadPage"
+        "400":
+          description: The cursor is not one the API issued, or the limit is out of range.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: invalid cursor
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "404":
+          $ref: ../schemas/common.yaml#/NotFound
   /me/reports:
     get:
       operationId: listMyReports
@@ -606,7 +700,7 @@ components:
       enum: [publicado, derivado, recibido, en_atencion, atendido, cerrado]
     Report:
       type: object
-      required: [id, title, details, category, status, location, reference, authorName, createdAt, photos, affectedCount, contributionCount, support]
+      required: [id, title, details, category, status, location, reference, authorName, createdAt, photos, affectedCount, contributionCount, commentCount, support]
       properties:
         id:
           type: string
@@ -647,6 +741,10 @@ components:
           type: integer
           minimum: 0
           description: Number of aportes of the report.
+        commentCount:
+          type: integer
+          minimum: 0
+          description: Number of comments of the report.
         support:
           $ref: "#/components/schemas/SupportState"
     ReportSummary:
@@ -893,6 +991,78 @@ components:
           minimum: 1
         support:
           $ref: "#/components/schemas/SupportState"
+    NewComment:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          maxLength: 500
+          description: The comment, 1 to 500 characters once trimmed.
+        authorName:
+          type: string
+          maxLength: 40
+          description: >-
+            Public name of the author. Left out, empty or only spaces means the
+            comment appears as "Vecino anónimo".
+    Comment:
+      type: object
+      description: >-
+        A public comment on a report. The session that wrote it is never
+        returned.
+      required: [id, text, authorName, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        authorName:
+          type: string
+          nullable: true
+          description: Public name of the author; null means "Vecino anónimo".
+        createdAt:
+          type: string
+          format: date-time
+    ThreadItem:
+      type: object
+      description: An aporte or a comment of a report's thread.
+      required: [kind, id, text, authorName, createdAt, photoUrl]
+      properties:
+        kind:
+          type: string
+          enum: [aporte, comment]
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        authorName:
+          type: string
+          nullable: true
+          description: Public name of the author; null means "Vecino anónimo".
+        createdAt:
+          type: string
+          format: date-time
+        photoUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: >-
+            Signed link to the photo of an aporte, valid for one hour; null when
+            there is none and always null for a comment.
+    ThreadPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ThreadItem"
+        nextCursor:
+          type: string
+          nullable: true
+          description: Cursor of the next page; null on the last page.
     Location:
       type: object
       required: [latitude, longitude]

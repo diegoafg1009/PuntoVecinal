@@ -179,7 +179,9 @@ const location = computed({
 
       <USeparator />
 
-      <ReportContributions :report-id="report.id" :count="report.contributionCount" />
+      <ReportThread :report-id="report.id" :count="report.contributionCount + report.commentCount" />
+
+      <ReportCommentForm :report-id="report.id" />
     </article>
   </div>
 </template>

@@ -101,6 +101,22 @@ func (q *Queries) DeleteDuplicateGuestSupports(ctx context.Context, arg DeleteDu
 	return err
 }
 
+const moveReportComments = `-- name: MoveReportComments :exec
+update public.report_comments
+set author_id = $1
+where author_id = $2
+`
+
+type MoveReportCommentsParams struct {
+	Target pgtype.UUID `json:"target"`
+	Source pgtype.UUID `json:"source"`
+}
+
+func (q *Queries) MoveReportComments(ctx context.Context, arg MoveReportCommentsParams) error {
+	_, err := q.db.Exec(ctx, moveReportComments, arg.Target, arg.Source)
+	return err
+}
+
 const moveReportContributions = `-- name: MoveReportContributions :exec
 update public.report_contributions
 set author_id = $1

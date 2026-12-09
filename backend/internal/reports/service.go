@@ -41,6 +41,10 @@ const (
 	contributionRateCount = 10
 	contributionRateWin   = 10 * time.Minute
 
+	maxComment       = 500
+	commentRateCount = 20
+	commentRateWin   = 10 * time.Minute
+
 	// publishEmbedTimeout bounds how long publishing waits for the embedding;
 	// past it the report is stored without one and the backfill job embeds it.
 	publishEmbedTimeout = 3 * time.Second
@@ -115,6 +119,14 @@ type Repository interface {
 	// ListContributions returns up to params.Limit aportes of a report, oldest
 	// first, continuing after the key in params.
 	ListContributions(ctx context.Context, params ContributionParams) ([]Contribution, error)
+	// CountRecentComments summarizes the comments authorID added since the given
+	// time.
+	CountRecentComments(ctx context.Context, authorID uuid.UUID, since time.Time) (RecentReports, error)
+	// CreateComment stores the comment and returns it as stored.
+	CreateComment(ctx context.Context, c Comment) (Comment, error)
+	// ListThread returns up to params.Limit aportes and comments of a report
+	// together, oldest first, continuing after the key in params.
+	ListThread(ctx context.Context, params ThreadParams) ([]ThreadItem, error)
 	// ListMyReports returns up to params.Limit reports of params.AuthorID,
 	// newest first, continuing after the key in params.
 	ListMyReports(ctx context.Context, params MyReportsParams) ([]MyReport, error)
@@ -252,6 +264,7 @@ func (s *Service) Get(ctx context.Context, id string, caller uuid.UUID) (ReportD
 
 		AffectedCount:     r.AffectedCount,
 		ContributionCount: r.ContributionCount,
+		CommentCount:      r.CommentCount,
 		Support:           supportState(r.IsAuthor, r.Supported),
 	}, nil
 }
@@ -933,6 +946,102 @@ func (s *Service) checkContributionRate(ctx context.Context, authorID uuid.UUID)
 		return nil
 	}
 	return &TooManyContributionsError{RetryAfter: retryAfter(recent.Oldest, contributionRateWin, now)}
+}
+
+// AddComment adds a public comment to a report. Unlike an aporte, it does not
+// touch support.
+func (s *Service) AddComment(ctx context.Context, in CommentInput) (CommentDTO, error) {
+	text := strings.TrimSpace(in.Text)
+	name := strings.TrimSpace(in.AuthorName)
+	switch {
+	case text == "":
+		return CommentDTO{}, invalid("text is required")
+	case utf8.RuneCountInString(text) > maxComment:
+		return CommentDTO{}, invalid("text must have at most %d characters", maxComment)
+	case utf8.RuneCountInString(name) > maxAuthorName:
+		return CommentDTO{}, invalid("author name must have at most %d characters", maxAuthorName)
+	}
+
+	reportID, err := uuid.Parse(in.ReportID)
+	if err != nil {
+		return CommentDTO{}, ErrNotFound
+	}
+	if _, err := s.repo.GetAuthor(ctx, reportID); err != nil {
+		return CommentDTO{}, fmt.Errorf("get report author: %w", err)
+	}
+
+	now := s.now()
+	recent, err := s.repo.CountRecentComments(ctx, in.AuthorID, now.Add(-commentRateWin))
+	if err != nil {
+		return CommentDTO{}, fmt.Errorf("count recent comments: %w", err)
+	}
+	if recent.Count >= commentRateCount {
+		return CommentDTO{}, &TooManyCommentsError{RetryAfter: retryAfter(recent.Oldest, commentRateWin, now)}
+	}
+
+	saved, err := s.repo.CreateComment(ctx, Comment{
+		ID:         uuid.New(),
+		ReportID:   reportID,
+		AuthorID:   in.AuthorID,
+		AuthorName: name,
+		Text:       text,
+	})
+	if err != nil {
+		return CommentDTO{}, fmt.Errorf("create comment: %w", err)
+	}
+	return CommentDTO{ID: saved.ID, Text: saved.Text, AuthorName: saved.AuthorName, CreatedAt: saved.CreatedAt}, nil
+}
+
+// ListThread returns one page of the aportes and comments of a report together,
+// oldest first, with each aporte photo as a signed link that expires after one
+// hour. The cursor continues right after the last item; it is empty on the last
+// page.
+func (s *Service) ListThread(ctx context.Context, in ListThreadInput) (ThreadPageDTO, error) {
+	reportID, err := uuid.Parse(in.ReportID)
+	if err != nil {
+		return ThreadPageDTO{}, ErrNotFound
+	}
+	if _, err := s.repo.GetAuthor(ctx, reportID); err != nil {
+		return ThreadPageDTO{}, fmt.Errorf("get report author: %w", err)
+	}
+	limit, err := checkPaging(in.Limit, nil, nil)
+	if err != nil {
+		return ThreadPageDTO{}, err
+	}
+
+	// One more than the page, to know whether there is a next page.
+	params := ThreadParams{ReportID: reportID, Limit: limit + 1}
+	if in.Cursor != "" {
+		after, id, err := decodeCursor(in.Cursor)
+		if err != nil {
+			return ThreadPageDTO{}, err
+		}
+		params.HasAfter, params.After, params.AfterID = true, after, id
+	}
+	rows, err := s.repo.ListThread(ctx, params)
+	if err != nil {
+		return ThreadPageDTO{}, fmt.Errorf("list thread: %w", err)
+	}
+
+	page := ThreadPageDTO{}
+	if len(rows) > limit {
+		rows = rows[:limit]
+		last := rows[limit-1]
+		page.NextCursor = encodeCursor(last.CreatedAt, last.ID)
+	}
+	page.Items = make([]ThreadItemDTO, 0, len(rows))
+	for _, row := range rows {
+		item := ThreadItemDTO{Kind: row.Kind, ID: row.ID, Text: row.Text, AuthorName: row.AuthorName, CreatedAt: row.CreatedAt}
+		if row.PhotoKey != "" {
+			link, err := s.photos.URL(ctx, row.PhotoKey, photoLinkTTL)
+			if err != nil {
+				return ThreadPageDTO{}, fmt.Errorf("sign photo of aporte %s: %w", row.ID, err)
+			}
+			item.PhotoURL = link
+		}
+		page.Items = append(page.Items, item)
+	}
+	return page, nil
 }
 
 // RunEmbeddingBackfill embeds the reports that were published while the

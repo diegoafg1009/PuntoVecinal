@@ -56,6 +56,14 @@ type fakeRepo struct {
 	contribMarked bool // markSupport of the last CreateContribution
 	contribParams ContributionParams
 	listContribs  error
+
+	// Comments.
+	comments      []Comment
+	commentRecent RecentReports
+	commentCount  error
+	commentErr    error
+	threadErr     error
+	threadParams  ThreadParams
 	mine          []MyReportRow
 	mineErr       error
 	mineCountErr  error

@@ -85,6 +85,15 @@ type Report struct {
 	Embedding    *pgvector.Vector   `json:"embedding"`
 }
 
+type ReportComment struct {
+	ID         pgtype.UUID        `json:"id"`
+	ReportID   pgtype.UUID        `json:"report_id"`
+	AuthorID   pgtype.UUID        `json:"author_id"`
+	AuthorName pgtype.Text        `json:"author_name"`
+	Text       string             `json:"text"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
 type ReportContribution struct {
 	ID         pgtype.UUID        `json:"id"`
 	ReportID   pgtype.UUID        `json:"report_id"`
