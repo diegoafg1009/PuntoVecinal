@@ -336,6 +336,7 @@ components:
             Comments grouped in the notice (`comments`), or the affected count
             of the report (`support`); 1 for the other kinds.
         status:
+          type: string
           nullable: true
           description: The new status (`status`); null for the other kinds.
           allOf:
@@ -391,6 +392,7 @@ components:
         nearbyEnabled:
           type: boolean
         zone:
+          type: object
           nullable: true
           description: '"Mi zona"; null when not set.'
           allOf:
