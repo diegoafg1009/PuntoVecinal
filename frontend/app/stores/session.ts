@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js'
+import { isAuthApiError, type Session } from '@supabase/supabase-js'
 import { claimGuestTransfer, createGuestTransfer } from '~/api'
 
 const GUEST_TRANSFER_KEY = 'pv.guestTransfer'
@@ -24,6 +24,13 @@ interface GuestTransferTicket extends TicketBinding {
 
 /** `none`: there was nothing to move; `failed`: the ticket is kept to try again. */
 export type TransferResult = 'none' | 'moved' | 'failed'
+
+/** The email already belongs to an account, so it cannot be linked to a guest session. */
+export class EmailInUseError extends Error {
+  constructor() {
+    super('The email already has an account')
+  }
+}
 
 /** The stored ticket, dropping it if it is malformed or known to have expired. */
 function readTicket(): GuestTransferTicket | null {
@@ -78,9 +85,8 @@ export const useSessionStore = defineStore('session', () => {
   const isAccount = computed(() => isAuthenticated.value && !isAnonymous.value)
   const accessToken = computed(() => session.value?.access_token ?? null)
   const email = computed(() => session.value?.user.email ?? '')
-  /** Name the account publishes with; empty while it has none. */
-  const accountName = computed(() => {
-    if (!isAccount.value) return ''
+  /** Name saved for this neighbor, guest or account; empty while there is none. */
+  const savedName = computed(() => {
     const metadata = session.value?.user.user_metadata ?? {}
     // `display_name` is the one saved in the app; the others come from Google.
     const name = [metadata.display_name, metadata.full_name, metadata.name]
@@ -88,6 +94,8 @@ export const useSessionStore = defineStore('session', () => {
       .find(value => value !== '')
     return (name ?? '').slice(0, AUTHOR_NAME_MAX_LENGTH).trim()
   })
+  /** Name the account publishes with; empty while it has none or for a guest. */
+  const accountName = computed(() => isAccount.value ? savedName.value : '')
 
   let initialization: Promise<void> | undefined
   let transferClaim: Promise<TransferResult> | undefined
@@ -199,6 +207,17 @@ export const useSessionStore = defineStore('session', () => {
     if (error) throw error
   }
 
+  /**
+   * Asks to turn this guest session into an account with `address`: the confirmation link keeps the
+   * same user, so nothing moves. An email that already has an account throws `EmailInUseError`.
+   */
+  async function linkEmail(address: string): Promise<void> {
+    // A ticket of an unfinished sign-in must not be claimed when this link comes back.
+    removeTicket()
+    const { error } = await useSupabase().auth.updateUser({ email: address }, { emailRedirectTo: callbackUrl() })
+    if (error) throw isAuthApiError(error) && error.code === 'email_exists' ? new EmailInUseError() : error
+  }
+
   /** Leaves the app towards Google, which comes back to the callback screen. */
   async function signInWithGoogle(): Promise<void> {
     await prepareGuestTransfer({ google: true })
@@ -210,7 +229,8 @@ export const useSessionStore = defineStore('session', () => {
     if (error) throw error
   }
 
-  async function saveAccountName(name: string): Promise<void> {
+  /** Saves the name this neighbor publishes with; works for a guest too. */
+  async function saveName(name: string): Promise<void> {
     const supabase = useSupabase()
     const { error } = await supabase.auth.updateUser({ data: { display_name: name.trim() } })
     if (error) throw error
@@ -234,8 +254,8 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   return {
-    session, isAuthenticated, isAnonymous, isAccount, userId, accessToken, email, accountName,
+    session, isAuthenticated, isAnonymous, isAccount, userId, accessToken, email, savedName, accountName,
     initialize, signInAsGuest, prepareGuestTransfer, claimPendingTransfer,
-    requestEmailLink, signInWithGoogle, saveAccountName, signOut
+    requestEmailLink, linkEmail, signInWithGoogle, saveName, signOut
   }
 })

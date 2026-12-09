@@ -14,6 +14,8 @@ type Querier interface {
 	CategoryExists(ctx context.Context, slug string) (bool, error)
 	// The author plus every other neighbor who supports the report.
 	CountAffected(ctx context.Context, reportID pgtype.UUID) (int32, error)
+	// How many reports an author published.
+	CountMyReports(ctx context.Context, authorID pgtype.UUID) (int32, error)
 	// Aportes the author added since @since, and when the oldest of them was
 	// created (null when there are none).
 	CountRecentContributions(ctx context.Context, arg CountRecentContributionsParams) (CountRecentContributionsRow, error)
@@ -41,6 +43,10 @@ type Querier interface {
 	// One page of the aportes of a report, oldest first, continuing after the
 	// (created_at, id) key when one is given. Never selects author_id.
 	ListContributions(ctx context.Context, arg ListContributionsParams) ([]ListContributionsRow, error)
+	// One page of the reports an author published, newest first, continuing after
+	// the (created_at, id) key when one is given. Only what Perfil shows: never
+	// selects author_id nor author_name.
+	ListMyReports(ctx context.Context, arg ListMyReportsParams) ([]ListMyReportsRow, error)
 	ListReportPhotos(ctx context.Context, reportID pgtype.UUID) ([]ListReportPhotosRow, error)
 	// The newest reports as map points, with the same category and status filters
 	// as ListReports (an empty @categories array matches every category). Never

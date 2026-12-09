@@ -143,7 +143,7 @@ Tapping a report in the dialog SHALL open «Sumarte a este reporte». The screen
 - **THEN** the dialog «¿Ya lo reportó alguien?» is shown again over step 2, with the same results
 
 ### Requirement: Joining is anonymous unless the neighbor shows a name
-For a neighbor without an account, the join screen SHALL offer the switch «Mostrar mi nombre o apodo», off by default. With it off, the aporte is shown as «Vecino anónimo». With it on, a name field of up to 40 characters appears, and the aporte is shown with that name. With the switch on and the name blank, the app SHALL NOT join and SHALL ask for the name in Spanish.
+For a neighbor without an account, the join screen SHALL offer the switch «Mostrar mi nombre o apodo», off by default. With it off, the aporte is shown as «Vecino anónimo». With it on, a name field of up to 40 characters appears, and the aporte is shown with that name. With the switch on and the name blank, the app SHALL NOT join and SHALL ask for the name in Spanish. When the neighbor saved a name in Perfil, turning the switch on SHALL fill the field with that name.
 
 #### Scenario: Default is anonymous
 - **WHEN** the neighbor joins without touching the switch
@@ -152,6 +152,11 @@ For a neighbor without an account, the join screen SHALL offer the switch «Most
 #### Scenario: Show a name
 - **WHEN** the neighbor turns the switch on, writes «Rosa» and joins
 - **THEN** their aporte is shown as «Rosa»
+
+#### Scenario: Saved name fills the field
+- **GIVEN** a neighbor without an account saved «Rosa, del Jr. 3» in Perfil
+- **WHEN** they turn the switch on in «Sumarte a este reporte»
+- **THEN** the name field shows «Rosa, del Jr. 3»
 
 #### Scenario: Switch on without a name
 - **GIVEN** the switch is on and the name is empty or only spaces

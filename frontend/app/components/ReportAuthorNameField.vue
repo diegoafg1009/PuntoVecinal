@@ -34,6 +34,11 @@ watch([() => session.isAccount, () => session.accountName, anonymous], ([isAccou
   showName.value = !hide && accountName !== ''
   name.value = accountName
 }, { immediate: true })
+
+// A guest who saved a name in Perfil gets it when turning the switch on; a name typed already stays.
+watch(showName, (on) => {
+  if (on && canChooseName.value && !name.value.trim()) name.value = session.savedName
+})
 </script>
 
 <template>

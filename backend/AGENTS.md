@@ -11,7 +11,7 @@ When you run `/opsx:apply` (or the `openspec-apply-change` skill) from `backend/
 - **Language:** Go. The API is our own: Supabase does not replace the backend.
 - **Database:** Supabase Postgres with PostGIS (locations and distances) and pgvector (text similarity).
 - **Authentication:** Supabase Auth. The API verifies the Supabase JWT on every request; RLS in the database is a second barrier, not the only one.
-- **Neighbor without an account:** uses an anonymous Supabase session. When they sign in to an account, which has its own user id, what they did as a guest on that device (reports, aportes and support) moves to it through a one-time transfer ticket (see the `auth` module under [Code layout](#code-layout)). Linking an email to the anonymous session so that the user id stays the same is HU-21 and not built yet.
+- **Neighbor without an account:** uses an anonymous Supabase session. When they sign in to an account, which has its own user id, what they did as a guest on that device (reports, aportes and support) moves to it through a one-time transfer ticket (see the `auth` module under [Code layout](#code-layout)). A guest can also save the account without moving anything: the frontend asks Supabase to link an email to the anonymous session (`updateUser({ email })`), and once the emailed link is confirmed the same user id becomes an account (HU-21).
 - **Files:** any S3-compatible object storage, chosen only by the `S3_*` settings: RustFS locally (`make storage-start`), any S3 provider in production. The bucket is private; photos are served through signed links that expire after one hour.
 - **Embeddings:** Voyage AI (`voyage-4`, 1024 dimensions), stored with pgvector. Only the report title and details are sent (see `reports.comparableText`), never the author name, the reference, the location, photos or any user data. `VOYAGE_APIKEY` enables similar reports and the background job that embeds reports published while Voyage was unreachable (every 5 minutes, up to 20 reports per round). Without a key the similar-reports check answers 503 and publishing works as before.
 
@@ -54,6 +54,7 @@ Its repository (`internal/auth/repository`) writes `reports`, `report_contributi
 
 - `POST /reports` (publish, multipart), `GET /reports` (feed, with the optional `category` and `status` filters), `GET /reports/map` (same filters), `GET /reports/search` and `GET /reports/{id}`, which also returns the affected count, the number of aportes and the caller's support state;
 - `POST /reports/similar`: open reports within 300 m whose title and details are close in meaning (503 when Voyage is unavailable);
+- `GET /me/reports`: the caller's own reports, newest first, paginated with a cursor, each with its id, title, status and date, plus the total; it works for a guest and for an account;
 - `PUT`/`DELETE /reports/{id}/support`: "También me afecta" (409 for the author, who always counts as affected);
 - `GET`/`POST /reports/{id}/contributions`: list the aportes of a report, and add one (text, optional photo, optional author name), which also marks the caller's support in one transaction.
 

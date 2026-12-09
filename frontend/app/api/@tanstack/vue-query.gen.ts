@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/vue-query';
 
 import { client } from '../client.gen';
-import { claimGuestTransfer, createGuestTransfer, createReport, createReportContribution, findSimilarReports, getHealthz, getMe, getReport, getReportMap, listCategories, listReportContributions, listReports, type Options, searchReports, supportReport, unsupportReport } from '../sdk.gen';
-import type { ClaimGuestTransferData, ClaimGuestTransferError, ClaimGuestTransferResponse, CreateGuestTransferData, CreateGuestTransferError, CreateGuestTransferResponse, CreateReportContributionData, CreateReportContributionError, CreateReportContributionResponse, CreateReportData, CreateReportError, CreateReportResponse, FindSimilarReportsData, FindSimilarReportsError, FindSimilarReportsResponse, GetHealthzData, GetHealthzError, GetMeData, GetMeError, GetMeResponse, GetReportData, GetReportError, GetReportMapData, GetReportMapError, GetReportMapResponse, GetReportResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListReportContributionsData, ListReportContributionsError, ListReportContributionsResponse, ListReportsData, ListReportsError, ListReportsResponse, SearchReportsData, SearchReportsError, SearchReportsResponse, SupportReportData, SupportReportError, SupportReportResponse, UnsupportReportData, UnsupportReportError, UnsupportReportResponse } from '../types.gen';
+import { claimGuestTransfer, createGuestTransfer, createReport, createReportContribution, findSimilarReports, getHealthz, getMe, getReport, getReportMap, listCategories, listMyReports, listReportContributions, listReports, type Options, searchReports, supportReport, unsupportReport } from '../sdk.gen';
+import type { ClaimGuestTransferData, ClaimGuestTransferError, ClaimGuestTransferResponse, CreateGuestTransferData, CreateGuestTransferError, CreateGuestTransferResponse, CreateReportContributionData, CreateReportContributionError, CreateReportContributionResponse, CreateReportData, CreateReportError, CreateReportResponse, FindSimilarReportsData, FindSimilarReportsError, FindSimilarReportsResponse, GetHealthzData, GetHealthzError, GetMeData, GetMeError, GetMeResponse, GetReportData, GetReportError, GetReportMapData, GetReportMapError, GetReportMapResponse, GetReportResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListMyReportsData, ListMyReportsError, ListMyReportsResponse, ListReportContributionsData, ListReportContributionsError, ListReportContributionsResponse, ListReportsData, ListReportsError, ListReportsResponse, SearchReportsData, SearchReportsError, SearchReportsResponse, SupportReportData, SupportReportError, SupportReportResponse, UnsupportReportData, UnsupportReportError, UnsupportReportResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -117,6 +117,87 @@ export const claimGuestTransferMutation = (options?: Partial<Options<ClaimGuestT
     return mutationOptions;
 };
 
+export const listMyReportsQueryKey = (options?: Options<ListMyReportsData>) => createQueryKey('listMyReports', options);
+
+/**
+ * List the caller's own reports
+ *
+ * Returns the reports the caller published, from newest to oldest, in pages, and how many they published in total. It works for a guest session and for an account. Each item carries only what Perfil shows; reports of other neighbors and any user id are never returned. Pass the `nextCursor` of a page as `cursor` to get the following one.
+ */
+export const listMyReportsOptions = (options?: Options<ListMyReportsData>) => queryOptions<ListMyReportsResponse, ListMyReportsError, ListMyReportsResponse, ReturnType<typeof listMyReportsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listMyReports({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listMyReportsQueryKey(options)
+});
+
+const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
+    const params = { ...queryKey[0] };
+    if (page.body) {
+        params.body = {
+            ...queryKey[0].body as any,
+            ...page.body as any
+        };
+    }
+    if (page.headers) {
+        params.headers = {
+            ...queryKey[0].headers,
+            ...page.headers
+        };
+    }
+    if (page.path) {
+        params.path = {
+            ...queryKey[0].path as any,
+            ...page.path as any
+        };
+    }
+    if (page.query) {
+        params.query = {
+            ...queryKey[0].query as any,
+            ...page.query as any
+        };
+    }
+    return params as unknown as typeof page;
+};
+
+export const listMyReportsInfiniteQueryKey = (options?: Options<ListMyReportsData>): QueryKey<Options<ListMyReportsData>> => createQueryKey('listMyReports', options, true);
+
+/**
+ * List the caller's own reports
+ *
+ * Returns the reports the caller published, from newest to oldest, in pages, and how many they published in total. It works for a guest session and for an account. Each item carries only what Perfil shows; reports of other neighbors and any user id are never returned. Pass the `nextCursor` of a page as `cursor` to get the following one.
+ */
+export const listMyReportsInfiniteOptions = (options?: Options<ListMyReportsData>) => {
+    const opts = infiniteQueryOptions<ListMyReportsResponse, ListMyReportsError, InfiniteData<ListMyReportsResponse>, QueryKey<Options<ListMyReportsData>>, string | Pick<QueryKey<Options<ListMyReportsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListMyReportsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listMyReports({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listMyReportsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
 export const listCategoriesQueryKey = (options?: Options<ListCategoriesData>) => createQueryKey('listCategories', options);
 
 /**
@@ -156,35 +237,6 @@ export const listReportsOptions = (options?: Options<ListReportsData>) => queryO
     },
     queryKey: listReportsQueryKey(options)
 });
-
-const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
-    const params = { ...queryKey[0] };
-    if (page.body) {
-        params.body = {
-            ...queryKey[0].body as any,
-            ...page.body as any
-        };
-    }
-    if (page.headers) {
-        params.headers = {
-            ...queryKey[0].headers,
-            ...page.headers
-        };
-    }
-    if (page.path) {
-        params.path = {
-            ...queryKey[0].path as any,
-            ...page.path as any
-        };
-    }
-    if (page.query) {
-        params.query = {
-            ...queryKey[0].query as any,
-            ...page.query as any
-        };
-    }
-    return params as unknown as typeof page;
-};
 
 export const listReportsInfiniteQueryKey = (options?: Options<ListReportsData>): QueryKey<Options<ListReportsData>> => createQueryKey('listReports', options, true);
 

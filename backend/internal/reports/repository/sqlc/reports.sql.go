@@ -38,6 +38,18 @@ func (q *Queries) CountAffected(ctx context.Context, reportID pgtype.UUID) (int3
 	return total, err
 }
 
+const countMyReports = `-- name: CountMyReports :one
+SELECT count(*)::int AS total FROM reports WHERE author_id = $1
+`
+
+// How many reports an author published.
+func (q *Queries) CountMyReports(ctx context.Context, authorID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countMyReports, authorID)
+	var total int32
+	err := row.Scan(&total)
+	return total, err
+}
+
 const countRecentContributions = `-- name: CountRecentContributions :one
 SELECT count(*)::int AS total, min(created_at)::timestamptz AS oldest
 FROM report_contributions
@@ -478,6 +490,65 @@ func (q *Queries) ListContributions(ctx context.Context, arg ListContributionsPa
 			&i.Text,
 			&i.AuthorName,
 			&i.PhotoKey,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMyReports = `-- name: ListMyReports :many
+SELECT id, title, status, created_at
+FROM reports
+WHERE author_id = $1
+  AND (
+    $2::timestamptz IS NULL
+    OR (created_at, id) < ($2::timestamptz, $3::uuid)
+  )
+ORDER BY created_at DESC, id DESC
+LIMIT $4
+`
+
+type ListMyReportsParams struct {
+	AuthorID       pgtype.UUID        `json:"author_id"`
+	AfterCreatedAt pgtype.Timestamptz `json:"after_created_at"`
+	AfterID        pgtype.UUID        `json:"after_id"`
+	RowLimit       int32              `json:"row_limit"`
+}
+
+type ListMyReportsRow struct {
+	ID        pgtype.UUID        `json:"id"`
+	Title     string             `json:"title"`
+	Status    ReportStatus       `json:"status"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+// One page of the reports an author published, newest first, continuing after
+// the (created_at, id) key when one is given. Only what Perfil shows: never
+// selects author_id nor author_name.
+func (q *Queries) ListMyReports(ctx context.Context, arg ListMyReportsParams) ([]ListMyReportsRow, error) {
+	rows, err := q.db.Query(ctx, listMyReports,
+		arg.AuthorID,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMyReportsRow
+	for rows.Next() {
+		var i ListMyReportsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Status,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err

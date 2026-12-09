@@ -433,6 +433,31 @@ func (r *PgRepository) ListContributions(ctx context.Context, params reports.Con
 	return items, nil
 }
 
+// ListMyReports returns up to params.Limit reports of params.AuthorID, newest
+// first, continuing after the key in params.
+func (r *PgRepository) ListMyReports(ctx context.Context, params reports.MyReportsParams) ([]reports.MyReport, error) {
+	arg := sqlc.ListMyReportsParams{AuthorID: pgUUID(params.AuthorID), RowLimit: int32(params.Limit)}
+	if params.HasAfter {
+		arg.AfterCreatedAt = pgtype.Timestamptz{Time: params.After, Valid: true}
+		arg.AfterID = pgUUID(params.AfterID)
+	}
+	rows, err := r.queries.ListMyReports(ctx, arg)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]reports.MyReport, len(rows))
+	for i, row := range rows {
+		items[i] = reports.MyReport{ID: row.ID.Bytes, Title: row.Title, Status: string(row.Status), CreatedAt: row.CreatedAt.Time}
+	}
+	return items, nil
+}
+
+// CountMyReports returns how many reports authorID published.
+func (r *PgRepository) CountMyReports(ctx context.Context, authorID uuid.UUID) (int, error) {
+	total, err := r.queries.CountMyReports(ctx, pgUUID(authorID))
+	return int(total), err
+}
+
 // contributionFromRow builds an aporte as it is read back: without its author.
 func contributionFromRow(reportID uuid.UUID, id pgtype.UUID, text string, name, photoKey pgtype.Text, createdAt pgtype.Timestamptz) reports.Contribution {
 	return reports.Contribution{

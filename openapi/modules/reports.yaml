@@ -461,6 +461,49 @@ paths:
               schema:
                 type: string
                 example: too many contributions
+  /me/reports:
+    get:
+      operationId: listMyReports
+      summary: List the caller's own reports
+      description: >-
+        Returns the reports the caller published, from newest to oldest, in
+        pages, and how many they published in total. It works for a guest
+        session and for an account. Each item carries only what Perfil shows;
+        reports of other neighbors and any user id are never returned. Pass the
+        `nextCursor` of a page as `cursor` to get the following one.
+      tags: [reports]
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor of the page to get, as returned in `nextCursor`.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of reports in the page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: A page of the caller's reports, possibly empty.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyReportPage"
+        "400":
+          description: The cursor is not one the API issued, or the limit is out of range.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: invalid cursor
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
 components:
   responses:
     AuthorSupport:
@@ -779,6 +822,36 @@ components:
           format: uri
           nullable: true
           description: Signed link to the photo, valid for one hour; null when there is none.
+    MyReport:
+      type: object
+      required: [id, title, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        status:
+          $ref: "#/components/schemas/ReportStatus"
+        createdAt:
+          type: string
+          format: date-time
+    MyReportPage:
+      type: object
+      required: [items, total, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyReport"
+        total:
+          type: integer
+          minimum: 0
+          description: How many reports the caller published, in every page.
+        nextCursor:
+          type: string
+          nullable: true
+          description: Cursor of the next page; null on the last page.
     ContributionPage:
       type: object
       required: [items, nextCursor]

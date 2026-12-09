@@ -11,6 +11,15 @@ const session = useSessionStore()
 
 const id = computed(() => String(route.params.id))
 
+// Set only by publishing or joining as a guest; taken once so a reload or a later visit shows nothing.
+const pendingInvite = useSaveAccountInvite()
+const invite = ref<SaveAccountInvite['kind'] | null>(null)
+onMounted(() => {
+  if (pendingInvite.value?.reportId === id.value && session.isAnonymous) invite.value = pendingInvite.value.kind
+  pendingInvite.value = null
+})
+const inviteTitle = computed(() => invite.value === 'joined' ? 'Guarda tu seguimiento' : 'Guarda tu reporte')
+
 class ReportNotFoundError extends Error {}
 
 const query = useQuery(computed(() => ({
@@ -95,6 +104,18 @@ const location = computed({
     </div>
 
     <article v-else class="space-y-3.5 p-4">
+      <UAlert
+        v-if="invite"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-bell"
+        :title="inviteTitle"
+        description="Si cambias de celular o borras el navegador, lo recuperas con tu correo. Es opcional."
+        :actions="[{ label: 'Guardar con correo', to: '/profile#guardar-cuenta', color: 'neutral', variant: 'outline' }]"
+        close
+        @update:open="invite = null"
+      />
+
       <div class="relative">
         <UCarousel
           v-slot="{ item, index }"

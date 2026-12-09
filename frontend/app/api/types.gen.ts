@@ -21,6 +21,30 @@ export type ClaimGuestTransferRequest = {
     ticket: string;
 };
 
+/**
+ * Status of a report. Statuses only move forward.
+ */
+export type ReportStatus = 'publicado' | 'derivado' | 'recibido' | 'en_atencion' | 'atendido' | 'cerrado';
+
+export type MyReport = {
+    id: string;
+    title: string;
+    status: ReportStatus;
+    createdAt: string;
+};
+
+export type MyReportPage = {
+    items: Array<MyReport>;
+    /**
+     * How many reports the caller published, in every page.
+     */
+    total: number;
+    /**
+     * Cursor of the next page; null on the last page.
+     */
+    nextCursor: string | null;
+};
+
 export type Category = {
     /**
      * Stable identifier of the category.
@@ -31,11 +55,6 @@ export type Category = {
      */
     label: string;
 };
-
-/**
- * Status of a report. Statuses only move forward.
- */
-export type ReportStatus = 'publicado' | 'derivado' | 'recibido' | 'en_atencion' | 'atendido' | 'cerrado';
 
 export type ReportPhoto = {
     /**
@@ -391,6 +410,44 @@ export type ClaimGuestTransferResponses = {
 };
 
 export type ClaimGuestTransferResponse = ClaimGuestTransferResponses[keyof ClaimGuestTransferResponses];
+
+export type ListMyReportsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Opaque cursor of the page to get, as returned in `nextCursor`.
+         */
+        cursor?: string;
+        /**
+         * Maximum number of reports in the page.
+         */
+        limit?: number;
+    };
+    url: '/me/reports';
+};
+
+export type ListMyReportsErrors = {
+    /**
+     * The cursor is not one the API issued, or the limit is out of range.
+     */
+    400: string;
+    /**
+     * The token is missing, expired or invalid.
+     */
+    401: string;
+};
+
+export type ListMyReportsError = ListMyReportsErrors[keyof ListMyReportsErrors];
+
+export type ListMyReportsResponses = {
+    /**
+     * A page of the caller's reports, possibly empty.
+     */
+    200: MyReportPage;
+};
+
+export type ListMyReportsResponse = ListMyReportsResponses[keyof ListMyReportsResponses];
 
 export type ListCategoriesData = {
     body?: never;

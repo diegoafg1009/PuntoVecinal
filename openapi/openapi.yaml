@@ -38,6 +38,8 @@ paths:
     $ref: ./modules/auth.yaml#/paths/~1me~1guest-transfers
   /me/guest-transfers/claim:
     $ref: ./modules/auth.yaml#/paths/~1me~1guest-transfers~1claim
+  /me/reports:
+    $ref: ./modules/reports.yaml#/paths/~1me~1reports
   /categories:
     $ref: ./modules/categories.yaml#/paths/~1categories
   /reports:
