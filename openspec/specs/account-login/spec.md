@@ -88,7 +88,7 @@ After the neighbor opens the link or returns from Google, the app SHALL finish t
 - **AND** they keep their anonymous session
 
 ### Requirement: Guest activity moves to the account
-When a neighbor with an anonymous session on this device signs in from that device, everything that session did SHALL become the account's: its reports, its aportes, its comments and its «También me afecta» marks. Afterwards, the account SHALL be the author of those reports, aportes and comments. Public author names SHALL stay as they were.
+When a neighbor with an anonymous session on this device signs in from that device, everything that session did SHALL become the account's: its reports, its aportes, its comments, its «También me afecta» marks and the reports it follows. Afterwards, the account SHALL be the author of those reports, aportes and comments, and SHALL follow those reports. Public author names SHALL stay as they were.
 
 #### Scenario: Reports move
 - **GIVEN** a neighbor published 2 reports as a guest on this device
@@ -101,6 +101,11 @@ When a neighbor with an anonymous session on this device signs in from that devi
 - **WHEN** they sign in on this device
 - **THEN** the account is the author of the comment
 - **AND** the comment still shows «Vecino anónimo»
+
+#### Scenario: Follows move
+- **GIVEN** a guest followed 3 reports, one of which the account already follows
+- **WHEN** they sign in on this device
+- **THEN** the account follows the 3 reports, each once, and gets notices for their later news
 
 #### Scenario: Seen from another device
 - **GIVEN** a neighbor's guest reports moved to their account
@@ -170,7 +175,7 @@ The API SHALL let a caller with an anonymous session ask for a transfer ticket. 
 - **THEN** the API answers 404 and nothing moves, while the second ticket can still be claimed
 
 ### Requirement: The API moves guest activity when a ticket is claimed
-The API SHALL let a caller with an account claim a ticket. Claiming SHALL move the ticket's anonymous user's reports, aportes, comments and support to the caller in one transaction, and SHALL mark the ticket as used. It SHALL answer 404 for an unknown, used or expired ticket, 403 for an anonymous caller, and 401 without a valid token. A ticket of the caller's own user id SHALL succeed and change nothing.
+The API SHALL let a caller with an account claim a ticket. Claiming SHALL move the ticket's anonymous user's reports, aportes, comments, support and follows to the caller in one transaction, and SHALL mark the ticket as used. It SHALL answer 404 for an unknown, used or expired ticket, 403 for an anonymous caller, and 401 without a valid token. A ticket of the caller's own user id SHALL succeed and change nothing.
 
 #### Scenario: Claim
 - **GIVEN** a ticket issued to anonymous user A, who published a report
@@ -181,6 +186,11 @@ The API SHALL let a caller with an account claim a ticket. Claiming SHALL move t
 - **GIVEN** a ticket issued to anonymous user A, who wrote a comment
 - **WHEN** a caller with account B claims it
 - **THEN** the API answers 204 and B is the author of the comment
+
+#### Scenario: Claim moves follows
+- **GIVEN** a ticket issued to anonymous user A, who follows a report that B also follows
+- **WHEN** B claims it
+- **THEN** the API answers 204 and B follows the report once
 
 #### Scenario: Ticket used twice
 - **GIVEN** a ticket that was already claimed
@@ -198,7 +208,7 @@ The API SHALL let a caller with an account claim a ticket. Claiming SHALL move t
 
 #### Scenario: Nothing half-moved
 - **WHEN** moving fails partway
-- **THEN** no report, aporte, comment or support has moved and the ticket can still be claimed
+- **THEN** no report, aporte, comment, support or follow has moved and the ticket can still be claimed
 
 #### Scenario: No user ids revealed
 - **WHEN** a ticket is issued or claimed
