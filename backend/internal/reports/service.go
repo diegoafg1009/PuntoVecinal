@@ -1017,7 +1017,7 @@ func (s *Service) ListMyReports(ctx context.Context, in MyReportsInput) (MyRepor
 	}
 	page.Items = make([]MyReportDTO, len(rows))
 	for i, r := range rows {
-		page.Items[i] = MyReportDTO{ID: r.ID, Title: r.Title, Status: r.Status, CreatedAt: r.CreatedAt}
+		page.Items[i] = MyReportDTO(r)
 	}
 	return page, nil
 }
