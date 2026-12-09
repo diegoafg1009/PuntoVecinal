@@ -152,3 +152,78 @@ func TestLoadReadsDotEnv(t *testing.T) {
 		t.Fatalf("unexpected S3 config: %+v", cfg.S3)
 	}
 }
+
+func TestLoadNoticeSettingsDefaultToDisabled(t *testing.T) {
+	t.Chdir(t.TempDir())
+	setSupabase(t)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SMTP.Configured() || cfg.WebPush.Configured() {
+		t.Fatalf("emails and web push should be off without settings: %+v %+v", cfg.SMTP, cfg.WebPush)
+	}
+	if cfg.SMTP.Port != 587 {
+		t.Errorf("SMTP port = %d, want the default 587", cfg.SMTP.Port)
+	}
+}
+
+func TestLoadReadsNoticeSettings(t *testing.T) {
+	t.Chdir(t.TempDir())
+	setSupabase(t)
+	t.Setenv("SMTP_HOST", "127.0.0.1")
+	t.Setenv("SMTP_PORT", "54325")
+	t.Setenv("SMTP_FROM", "avisos@puntovecinal.pe")
+	t.Setenv("EMAIL_UNSUBSCRIBESECRET", "secret")
+	t.Setenv("APP_PUBLICURL", "http://localhost:3000")
+	t.Setenv("API_PUBLICURL", "http://localhost:8080")
+	t.Setenv("WEBPUSH_PUBLICKEY", "pub")
+	t.Setenv("WEBPUSH_PRIVATEKEY", "priv")
+	t.Setenv("WEBPUSH_SUBJECT", "mailto:avisos@puntovecinal.pe")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.SMTP.Configured() || cfg.SMTP.Port != 54325 || cfg.SMTP.From != "avisos@puntovecinal.pe" {
+		t.Fatalf("unexpected SMTP config: %+v", cfg.SMTP)
+	}
+	if cfg.Email.UnsubscribeSecret != "secret" {
+		t.Fatalf("unexpected email config: %+v", cfg.Email)
+	}
+	if cfg.App.PublicURL != "http://localhost:3000" || cfg.App.APIPublicURL != "http://localhost:8080" {
+		t.Fatalf("unexpected app URLs: %+v", cfg.App)
+	}
+	if !cfg.WebPush.Configured() || cfg.WebPush.Subject != "mailto:avisos@puntovecinal.pe" {
+		t.Fatalf("unexpected web push config: %+v", cfg.WebPush)
+	}
+}
+
+func TestLoadRefusesSMTPWithoutUnsubscribeSecret(t *testing.T) {
+	t.Chdir(t.TempDir())
+	setSupabase(t)
+	t.Setenv("SMTP_HOST", "127.0.0.1")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "EMAIL_UNSUBSCRIBESECRET") {
+		t.Fatalf("err = %v, want one naming EMAIL_UNSUBSCRIBESECRET", err)
+	}
+}
+
+func TestLoadReadsNoticeSettingsFromDotEnv(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	env := "SUPABASE_URL=http://file\nSUPABASE_JWKSURL=http://file/jwks\n" +
+		"S3_ENDPOINT=http://file:9000\nS3_BUCKET=b\nS3_ACCESSKEY=k\nS3_SECRETKEY=s\n" +
+		"API_PUBLICURL=http://api.file\nAPP_PUBLICURL=http://app.file\n"
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(env), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.App.APIPublicURL != "http://api.file" || cfg.App.PublicURL != "http://app.file" {
+		t.Fatalf("unexpected app URLs: %+v", cfg.App)
+	}
+}

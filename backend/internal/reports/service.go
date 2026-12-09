@@ -266,6 +266,7 @@ func (s *Service) Get(ctx context.Context, id string, caller uuid.UUID) (ReportD
 		ContributionCount: r.ContributionCount,
 		CommentCount:      r.CommentCount,
 		Support:           supportState(r.IsAuthor, r.Supported),
+		Following:         r.Following,
 	}, nil
 }
 

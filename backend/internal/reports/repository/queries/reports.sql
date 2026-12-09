@@ -48,7 +48,11 @@ SELECT
   (r.author_id = @caller)::bool AS is_author,
   EXISTS (
     SELECT 1 FROM report_supports s WHERE s.report_id = r.id AND s.user_id = @caller
-  )::bool AS supported
+  )::bool AS supported,
+  -- Reads follows of the notices module, which owns the table.
+  EXISTS (
+    SELECT 1 FROM report_follows f WHERE f.report_id = r.id AND f.user_id = @caller
+  )::bool AS following
 FROM reports r
 JOIN categories c ON c.slug = r.category_slug
 WHERE r.id = @id;

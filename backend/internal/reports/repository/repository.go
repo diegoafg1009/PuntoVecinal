@@ -121,6 +121,7 @@ func (r *PgRepository) Get(ctx context.Context, id, caller uuid.UUID) (reports.R
 		CommentCount:      int(row.CommentCount),
 		IsAuthor:          row.IsAuthor,
 		Supported:         row.Supported,
+		Following:         row.Following,
 	}
 	for i, p := range photos {
 		report.Photos[i] = reports.Photo{Position: int(p.Position), StorageKey: p.StorageKey}

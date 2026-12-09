@@ -24,6 +24,7 @@ export function useJoinReport(reportId: () => string, onJoined?: () => void) {
   const toast = useToast()
   const session = useSessionStore()
   const saveAccountInvite = useSaveAccountInvite()
+  const webPushPrompt = useWebPushPrompt()
   const queryClient = useQueryClient()
   const errorMessage = ref('')
 
@@ -47,6 +48,7 @@ export function useJoinReport(reportId: () => string, onJoined?: () => void) {
       onJoined?.()
       if (session.isAnonymous) saveAccountInvite.value = { reportId: id, kind: 'joined' }
       await navigateTo(`/reports/${id}`, { replace: true })
+      webPushPrompt.offer()
       toast.add({
         title: 'Te sumaste al reporte',
         description: `Ahora a ${created.affectedCount} vecinos les afecta. Tu aporte ya aparece abajo.`,

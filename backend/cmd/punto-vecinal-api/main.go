@@ -10,12 +10,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/diegoafg1009/PuntoVecinal/backend/internal/notices"
+	noticesrepo "github.com/diegoafg1009/PuntoVecinal/backend/internal/notices/repository"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/auth"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/config"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/database"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/embedding"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/httpserver"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/logging"
+	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/mailer"
+	"github.com/diegoafg1009/PuntoVecinal/backend/internal/platform/webpush"
 	"github.com/diegoafg1009/PuntoVecinal/backend/internal/reports"
 	reportsrepo "github.com/diegoafg1009/PuntoVecinal/backend/internal/reports/repository"
 )
@@ -86,6 +90,14 @@ func main() {
 	if embedder.Configured() {
 		go reports.RunEmbeddingBackfill(backfillCtx, reportsrepo.NewPgRepository(pool), embedder, slog.Default())
 	}
+
+	// Turn recorded news into notices, pushes and emails. It stops with the
+	// server context; without SMTP or push settings those channels are off.
+	go notices.RunWorker(backfillCtx, noticesrepo.NewPgRepository(pool), mailer.New(cfg.SMTP), webpush.New(cfg.WebPush), slog.Default(), notices.WorkerOptions{
+		AppURL:            cfg.App.PublicURL,
+		APIURL:            cfg.App.APIPublicURL,
+		UnsubscribeSecret: []byte(cfg.Email.UnsubscribeSecret),
+	})
 
 	// Create a done channel to signal when the shutdown is complete
 	done := make(chan bool, 1)

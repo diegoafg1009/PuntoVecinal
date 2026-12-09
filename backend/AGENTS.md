@@ -42,7 +42,7 @@ backend/
       config/, database/, logging/
 ```
 
-Today the modules are `auth`, `categories` (`GET /categories`), `reports` and `system` (`GET /healthz`). `auth` has:
+Today the modules are `auth`, `categories` (`GET /categories`), `notices`, `reports` and `system` (`GET /healthz`). `auth` has:
 
 - `GET /me`: the caller's user id and whether the session is anonymous;
 - `POST /me/guest-transfers`: a single-use ticket, valid for one hour, tied to the caller's anonymous session (403 for a caller with an account). Only its sha256 is stored, in `guest_transfers`; the database sets and checks the expiry, and a new ticket replaces the caller's earlier unused ones;
@@ -59,6 +59,15 @@ Its repository (`internal/auth/repository`) writes `reports`, `report_contributi
 - `GET`/`POST /reports/{id}/contributions`: list the aportes of a report, and add one (text, optional photo, optional author name), which also marks the caller's support in one transaction;
 - `POST /reports/{id}/comments`: add a public comment (JSON: text of 1 to 500 characters, optional author name of up to 40). It never marks support. At most 20 comments per neighbor in any 10 minutes (429 with `Retry-After`); comments live in `report_comments`;
 - `GET /reports/{id}/thread`: the aportes and the comments of a report together, oldest first, paginated with a cursor over `(created_at, id)`; each item says whether it is an `aporte` or a `comment`, and only aportes carry a photo link.
+
+`notices` has:
+
+- `PUT`/`DELETE /reports/{id}/follow`: follow or unfollow (guests too; 404 for an unknown report). `GET /reports/{id}` returns `following`, read by `GetReport` from `report_follows` (a subquery on another module's table, like `auth` writing reports' tables);
+- `GET /me/notices` (cursor over `(updated_at, id)`, with `unreadCount`) and `POST /me/notices/{id}/read` (own notices only, 404 otherwise);
+- `GET`/`PATCH /me/notification-settings` (the three switches, `webPushAsked`, `hasEmail`, `zone`, and `webPushKey`, the public VAPID key or null), `PUT`/`DELETE /me/zone` ("Mi zona"), `PUT`/`DELETE /me/push-subscriptions`. All `/me/*` answer 403 to a guest;
+- `POST /email/unsubscribe?token=` (public, `security: []`): the token is `base64url(user id ‖ HMAC-SHA256(EMAIL_UNSUBSCRIBESECRET, "unsubscribe:" ‖ user id))`; it also serves RFC 8058 one-click.
+
+How news becomes notices: database triggers (commented in the migration `add_follow_and_notices`) follow reports and record rows in `report_events` in the same transaction as the change: report insert (author follows, `published`), status update (`status`), support insert (supporter follows, `support`), aporte insert (author follows, `aporte`), comment insert (`comment`, no follow). The guest transfer uses `UPDATE`, so it fires none. `notification_settings` (one row per account, with its confirmed email) is kept by a trigger on `auth.users`, so sqlc never reads that schema. `notices.RunWorker` (started from `main.go`) every 10 s claims events with `for update skip locked` (safe with several instances), creates notices (comments and support are grouped in one unread notice per report), pushes them (not support) and every 60 s emails aporte and status news grouped per neighbor and report (after 5 quiet minutes or 15 minutes of waiting; retries at 1, 5 and 30 minutes; dropped after 5 attempts). Without `SMTP_HOST` nothing is queued; without `WEBPUSH_*` nothing is pushed. Settings: `SMTP_*`, `WEBPUSH_PUBLICKEY`/`PRIVATEKEY`/`SUBJECT`, `APP_PUBLICURL`, `API_PUBLICURL`, `EMAIL_UNSUBSCRIBESECRET` (required with SMTP). Local emails: Mailpit on `127.0.0.1:54325` (web view at `:54324`).
 
 Each module exposes a `Register(r chi.Router, verifier auth.RequestVerifier, ...)` function (modules that need the database or file storage also take their repository or store), which `internal/platform/httpserver` calls to mount it.
 

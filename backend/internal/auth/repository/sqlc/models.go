@@ -64,11 +64,57 @@ type Category struct {
 	Position int16  `json:"position"`
 }
 
+type EmailQueue struct {
+	ID            int64              `json:"id"`
+	UserID        pgtype.UUID        `json:"user_id"`
+	ReportID      pgtype.UUID        `json:"report_id"`
+	Kind          string             `json:"kind"`
+	Status        NullReportStatus   `json:"status"`
+	AuthorName    pgtype.Text        `json:"author_name"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	Attempts      int32              `json:"attempts"`
+	NextAttemptAt pgtype.Timestamptz `json:"next_attempt_at"`
+	SentAt        pgtype.Timestamptz `json:"sent_at"`
+	DroppedAt     pgtype.Timestamptz `json:"dropped_at"`
+}
+
 type GuestTransfer struct {
 	TokenHash []byte             `json:"token_hash"`
 	UserID    pgtype.UUID        `json:"user_id"`
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 	UsedAt    pgtype.Timestamptz `json:"used_at"`
+}
+
+type Notice struct {
+	ID         pgtype.UUID        `json:"id"`
+	UserID     pgtype.UUID        `json:"user_id"`
+	ReportID   pgtype.UUID        `json:"report_id"`
+	Kind       string             `json:"kind"`
+	Count      int32              `json:"count"`
+	Status     NullReportStatus   `json:"status"`
+	AuthorName pgtype.Text        `json:"author_name"`
+	DistanceM  pgtype.Int4        `json:"distance_m"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	ReadAt     pgtype.Timestamptz `json:"read_at"`
+}
+
+type NotificationSetting struct {
+	UserID         pgtype.UUID `json:"user_id"`
+	Email          pgtype.Text `json:"email"`
+	EmailEnabled   bool        `json:"email_enabled"`
+	WebPushEnabled bool        `json:"web_push_enabled"`
+	WebPushAsked   bool        `json:"web_push_asked"`
+	NearbyEnabled  bool        `json:"nearby_enabled"`
+	Zone           interface{} `json:"zone"`
+}
+
+type PushSubscription struct {
+	Endpoint  string             `json:"endpoint"`
+	UserID    pgtype.UUID        `json:"user_id"`
+	P256dh    string             `json:"p256dh"`
+	Auth      string             `json:"auth"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type Report struct {
@@ -102,6 +148,22 @@ type ReportContribution struct {
 	Text       string             `json:"text"`
 	PhotoKey   pgtype.Text        `json:"photo_key"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
+type ReportEvent struct {
+	ID          int64              `json:"id"`
+	ReportID    pgtype.UUID        `json:"report_id"`
+	Kind        string             `json:"kind"`
+	ActorID     pgtype.UUID        `json:"actor_id"`
+	Payload     []byte             `json:"payload"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ProcessedAt pgtype.Timestamptz `json:"processed_at"`
+}
+
+type ReportFollow struct {
+	ReportID  pgtype.UUID        `json:"report_id"`
+	UserID    pgtype.UUID        `json:"user_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type ReportPhoto struct {

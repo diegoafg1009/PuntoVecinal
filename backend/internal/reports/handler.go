@@ -257,6 +257,7 @@ func (h *Handler) GetReport(ctx context.Context, req api.GetReportRequestObject)
 		ContributionCount: r.ContributionCount,
 		CommentCount:      r.CommentCount,
 		Support:           api.SupportState(r.Support),
+		Following:         r.Following,
 	}, nil
 }
 

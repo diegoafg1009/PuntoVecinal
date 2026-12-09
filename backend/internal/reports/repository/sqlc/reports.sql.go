@@ -275,7 +275,11 @@ SELECT
   (r.author_id = $1)::bool AS is_author,
   EXISTS (
     SELECT 1 FROM report_supports s WHERE s.report_id = r.id AND s.user_id = $1
-  )::bool AS supported
+  )::bool AS supported,
+  -- Reads follows of the notices module, which owns the table.
+  EXISTS (
+    SELECT 1 FROM report_follows f WHERE f.report_id = r.id AND f.user_id = $1
+  )::bool AS following
 FROM reports r
 JOIN categories c ON c.slug = r.category_slug
 WHERE r.id = $2
@@ -303,6 +307,7 @@ type GetReportRow struct {
 	CommentCount      int32              `json:"comment_count"`
 	IsAuthor          bool               `json:"is_author"`
 	Supported         bool               `json:"supported"`
+	Following         bool               `json:"following"`
 }
 
 // Never selects author_id: the detail is public to any session. The caller's
@@ -327,6 +332,7 @@ func (q *Queries) GetReport(ctx context.Context, arg GetReportParams) (GetReport
 		&i.CommentCount,
 		&i.IsAuthor,
 		&i.Supported,
+		&i.Following,
 	)
 	return i, err
 }

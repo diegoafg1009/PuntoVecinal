@@ -184,6 +184,8 @@ function goBack() {
         </template>
       </section>
 
+      <ProfileSettings v-if="session.isAccount" />
+
       <UButton
         v-if="session.isAccount"
         label="Cerrar sesión"

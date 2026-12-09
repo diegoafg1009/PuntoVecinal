@@ -69,3 +69,15 @@ where author_id = sqlc.arg(source);
 update public.report_comments
 set author_id = sqlc.arg(target)
 where author_id = sqlc.arg(source);
+
+-- name: MoveReportFollows :exec
+-- The guest's follows go to the account in one statement; follows the account
+-- already has are kept as they are, so nobody follows a report twice.
+with moved as (
+  delete from public.report_follows f
+  where f.user_id = sqlc.arg(source)
+  returning f.report_id, f.created_at
+)
+insert into public.report_follows (report_id, user_id, created_at)
+select report_id, sqlc.arg(target), created_at from moved
+on conflict (report_id, user_id) do nothing;

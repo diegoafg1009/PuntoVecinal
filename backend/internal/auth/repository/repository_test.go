@@ -476,3 +476,20 @@ func TestClaimTransferDropsSupportAddedDuringMove(t *testing.T) {
 	}
 	f.expect(report, b, 1, true, false)
 }
+
+func TestClaimTransferMovesFollowsWithoutDuplicates(t *testing.T) {
+	f := newFixture(t)
+	guest, account, other := f.user(true), f.user(false), f.user(true)
+	onlyGuest := f.report(other, guest) // the guest follows it by supporting
+	both := f.report(other, guest, account)
+
+	if err := f.repo.ClaimTransfer(context.Background(), f.ticket(guest), account); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(`select count(*) from public.report_follows where user_id = $1`, guest); n != 0 {
+		t.Errorf("guest still has %d follows", n)
+	}
+	if n := f.count(`select count(*) from public.report_follows where user_id = $1 and report_id = any($2)`, account, []uuid.UUID{onlyGuest, both}); n != 2 {
+		t.Errorf("account follows %d of the two reports, want 2 without duplicates", n)
+	}
+}

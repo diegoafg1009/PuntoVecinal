@@ -799,3 +799,20 @@ func TestGetReportMapServerError(t *testing.T) {
 		t.Fatalf("status = %d, want 500", w.Code)
 	}
 }
+
+func TestGetReportTellsWhetherTheCallerFollows(t *testing.T) {
+	for _, following := range []bool{true, false} {
+		h, repo, _ := newRouter(t)
+		stored := storedReport()
+		stored.Following = following
+		repo.stored = map[uuid.UUID]Report{stored.ID: stored}
+
+		w := getReport(h, "Bearer good", stored.ID.String())
+		var got struct {
+			Following *bool `json:"following"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got.Following == nil || *got.Following != following {
+			t.Errorf("following = %v (%v), want %v", got.Following, err, following)
+		}
+	}
+}

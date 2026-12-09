@@ -46,6 +46,7 @@ type ReportDTO struct {
 	ContributionCount int    // number of aportes
 	CommentCount      int    // number of comments
 	Support           string // SupportAuthor, SupportSupporter or SupportNone
+	Following         bool   // the caller follows the report
 }
 
 // PhotoDTO is a photo of a report, as a temporary signed link.

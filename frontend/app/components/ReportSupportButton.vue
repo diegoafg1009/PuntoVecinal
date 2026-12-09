@@ -8,6 +8,7 @@ const props = defineProps<{ report: Report }>()
 
 const toast = useToast()
 const queryClient = useQueryClient()
+const webPushPrompt = useWebPushPrompt()
 
 const supported = computed(() => props.report.support !== 'none')
 const isAuthor = computed(() => props.report.support === 'author')
@@ -30,7 +31,10 @@ const { mutate, isPending } = useMutation({
     patch(previous.affectedCount + (on ? 1 : -1), on ? 'supporter' : 'none')
     return previous
   },
-  onSuccess: data => patch(data.affectedCount, data.support),
+  onSuccess: (data, on) => {
+    patch(data.affectedCount, data.support)
+    if (on) webPushPrompt.offer()
+  },
   onError: (_error, _on, previous) => {
     if (previous) patch(previous.affectedCount, previous.support)
     toast.add({ title: 'No pudimos guardar tu apoyo. Inténtalo de nuevo.', color: 'error' })

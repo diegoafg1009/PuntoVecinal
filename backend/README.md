@@ -75,3 +75,9 @@ Clean up binary from the last build:
 ```bash
 make clean
 ```
+
+## Avisos: correo y notificaciones web
+
+- **Correo (SMTP).** En producción usa un proveedor transaccional (con SPF/DKIM configurados) y define `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` y `SMTP_FROM`. Sin `SMTP_HOST` no se envía ningún correo y el resto funciona. En local, Supabase expone Mailpit en `127.0.0.1:54325` (bandeja en http://127.0.0.1:54324).
+- **Enlace para dejar de recibir correos.** `EMAIL_UNSUBSCRIBESECRET` firma el enlace y es obligatorio si `SMTP_HOST` está definido. Genera uno con `openssl rand -hex 32`; cambiarlo invalida los enlaces ya enviados. `APP_PUBLICURL` y `API_PUBLICURL` son las direcciones públicas de la web y de la API.
+- **Notificaciones web (VAPID).** Genera el par de claves una sola vez con `npx web-push generate-vapid-keys` y define `WEBPUSH_PUBLICKEY`, `WEBPUSH_PRIVATEKEY` y `WEBPUSH_SUBJECT` (un `mailto:`). Sin claves las notificaciones web quedan desactivadas.
