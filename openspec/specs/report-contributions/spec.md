@@ -111,12 +111,17 @@ The API SHALL return a report's aportes from oldest to newest in pages of at mos
 - **THEN** the API answers 404 for the report, or 400 for the cursor or size
 
 ### Requirement: «Aportar» opens «Sumarte a este reporte»
-The report page SHALL offer an «Aportar» button. It opens the same «Sumarte a este reporte» screen used from Reportar, with that report's card, the name switch, «Sumarme a este reporte» and «No es el mismo, volver». Here «Tu aporte» starts empty: the neighbor writes the text and can take or choose one photo. The card shows the distance only when the neighbor's location is already known. The photo SHALL be cleaned and reduced on the device before it is sent.
+The report page SHALL offer an «Aportar» button. It opens the same «Sumarte a este reporte» screen used from Reportar, with that report's card, the name choice, «Sumarme a este reporte» and «No es el mismo, volver». Here «Tu aporte» starts empty: the neighbor writes the text and can take or choose one photo. The card shows the distance only when the neighbor's location is already known. The photo SHALL be cleaned and reduced on the device before it is sent.
 
 #### Scenario: Open the screen
 - **GIVEN** a report that affects 14
 - **WHEN** the neighbor taps «Aportar» on its page
 - **THEN** «Sumarte a este reporte» shows the report's card with «a 14 les afecta», «Tu apoyo se suma a este caso; no se crea uno nuevo.», the switch «Mostrar mi nombre o apodo» off, and «Tu aporte» with an empty text field and a way to add one photo
+
+#### Scenario: Open the screen with an account
+- **GIVEN** a neighbor signed in as «Diego André»
+- **WHEN** they tap «Aportar» on a report's page
+- **THEN** «Sumarte a este reporte» shows «Diego André», «Te sumas con los datos de tu cuenta.» and the switch «Sumarme como anónimo» off, instead of «Mostrar mi nombre o apodo»
 
 #### Scenario: Distance unknown
 - **GIVEN** the neighbor never shared their location
