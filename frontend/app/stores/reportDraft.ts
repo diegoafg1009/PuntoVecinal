@@ -136,8 +136,15 @@ export const useReportDraftStore = defineStore('reportDraft', () => {
     return { id, blob, url: URL.createObjectURL(blob) }
   }
 
+  /** Set by reset(), so photos still being read back do not return to an emptied draft. */
+  let discarded = false
+
   async function restorePhotos() {
     const available = new Map((await loadStoredPhotos()).map(photo => [photo.id, photo.blob]))
+    if (discarded) {
+      ready.value = true
+      return
+    }
     // Anything not in the stored order is an orphan from an earlier session.
     photos.value = storedPhotoIds
       .filter(id => available.has(id))
@@ -230,6 +237,7 @@ export const useReportDraftStore = defineStore('reportDraft', () => {
 
   /** Empties the draft; the watcher above overwrites the stored copy with the empty one. */
   function reset() {
+    discarded = true
     category.value = null
     title.value = ''
     details.value = ''

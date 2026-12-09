@@ -2,10 +2,16 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const session = useSessionStore()
   await session.initialize()
 
-  if (!session.isAuthenticated && to.path !== '/welcome') {
+  // The callback screen decides for itself, whatever the session.
+  if (to.path === '/auth/callback') return
+
+  if (!session.isAuthenticated && to.path !== '/welcome' && to.path !== '/login') {
     return navigateTo('/welcome')
   }
-  if (session.isAuthenticated && to.path === '/welcome') {
+  if (session.isAccount && (to.path === '/welcome' || to.path === '/login')) {
+    return navigateTo('/')
+  }
+  if (session.isAnonymous && to.path === '/welcome') {
     return navigateTo('/')
   }
 })

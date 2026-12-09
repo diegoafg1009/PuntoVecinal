@@ -17,6 +17,73 @@ paths:
                 $ref: "#/components/schemas/Me"
         "401":
           $ref: ../schemas/common.yaml#/Unauthorized
+  /me/guest-transfers:
+    post:
+      operationId: createGuestTransfer
+      summary: Issue a guest transfer ticket
+      description: >-
+        Issues an opaque, single-use ticket that expires after one hour, tied
+        to the caller's anonymous session. Claiming it from an account moves
+        what that session did to the account.
+      tags: [auth]
+      responses:
+        "201":
+          description: The ticket and its expiry time.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestTransfer"
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "403":
+          description: The caller has an account; only anonymous sessions get tickets.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: only anonymous sessions can create a transfer ticket
+  /me/guest-transfers/claim:
+    post:
+      operationId: claimGuestTransfer
+      summary: Claim a guest transfer ticket
+      description: >-
+        Moves the reports, aportes and support of the ticket's anonymous
+        session to the caller's account in one transaction, and marks the
+        ticket as used. A ticket of the caller's own user id succeeds and
+        changes nothing.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimGuestTransferRequest"
+      responses:
+        "204":
+          description: The guest activity now belongs to the caller.
+        "400":
+          description: The body is malformed, or the ticket is empty or too long.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: invalid ticket
+        "401":
+          $ref: ../schemas/common.yaml#/Unauthorized
+        "403":
+          description: The caller is anonymous; only accounts can claim tickets.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: an account is required to claim a transfer ticket
+        "404":
+          description: The ticket is unknown, already used or expired.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: transfer ticket not found
 components:
   schemas:
     Me:
@@ -28,3 +95,20 @@ components:
           format: uuid
         isAnonymous:
           type: boolean
+    GuestTransfer:
+      type: object
+      required: [ticket, expiresAt]
+      properties:
+        ticket:
+          type: string
+          description: Opaque single-use value to claim from an account.
+        expiresAt:
+          type: string
+          format: date-time
+    ClaimGuestTransferRequest:
+      type: object
+      required: [ticket]
+      properties:
+        ticket:
+          type: string
+          maxLength: 128

@@ -23,7 +23,8 @@ const { data: categories } = useCategories()
 
 const form = useTemplateRef('form')
 
-// Neighbors without an account can choose a name; a registered user's name arrives with accounts.
+// Neighbors without an account may come back to a name they typed; with an account
+// ReportAuthorNameField sets the choice itself.
 const canChooseName = computed(() => session.session?.user.is_anonymous === true)
 
 const acceptedRules = ref(false)
@@ -155,7 +156,7 @@ function submit() {
 
     <USeparator />
 
-    <ReportAuthorNameField v-model:show-name="showName" v-model:name="draft.authorName" />
+    <ReportAuthorNameField v-model:show-name="showName" v-model:name="draft.authorName" context="report" />
     <p class="text-sm text-muted">
       Tu reporte aparecerá como <strong class="text-highlighted">{{ appearsAs }}</strong>.
     </p>

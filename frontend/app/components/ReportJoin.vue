@@ -134,7 +134,7 @@ function submit() {
       Tu apoyo se suma a este caso; no se crea uno nuevo.
     </p>
 
-    <ReportAuthorNameField v-model:show-name="showName" v-model:name="name" />
+    <ReportAuthorNameField v-model:show-name="showName" v-model:name="name" context="join" />
 
     <section class="flex flex-col gap-2">
       <h2 class="text-sm font-semibold text-highlighted">

@@ -11,7 +11,7 @@ When you run `/opsx:apply` (or the `openspec-apply-change` skill) from `backend/
 - **Language:** Go. The API is our own: Supabase does not replace the backend.
 - **Database:** Supabase Postgres with PostGIS (locations and distances) and pgvector (text similarity).
 - **Authentication:** Supabase Auth. The API verifies the Supabase JWT on every request; RLS in the database is a second barrier, not the only one.
-- **Neighbor without an account:** uses an anonymous Supabase session. When they create an account they keep the same user id, so their reports stay theirs.
+- **Neighbor without an account:** uses an anonymous Supabase session. When they sign in to an account, which has its own user id, what they did as a guest on that device (reports, aportes and support) moves to it through a one-time transfer ticket (see the `auth` module under [Code layout](#code-layout)). Linking an email to the anonymous session so that the user id stays the same is HU-21 and not built yet.
 - **Files:** any S3-compatible object storage, chosen only by the `S3_*` settings: RustFS locally (`make storage-start`), any S3 provider in production. The bucket is private; photos are served through signed links that expire after one hour.
 - **Embeddings:** Voyage AI (`voyage-4`, 1024 dimensions), stored with pgvector. Only the report title and details are sent (see `reports.comparableText`), never the author name, the reference, the location, photos or any user data. `VOYAGE_APIKEY` enables similar reports and the background job that embeds reports published while Voyage was unreachable (every 5 minutes, up to 20 reports per round). Without a key the similar-reports check answers 503 and publishing works as before.
 
@@ -42,14 +42,22 @@ backend/
       config/, database/, logging/
 ```
 
-Today the modules are `auth` (`GET /me`), `categories` (`GET /categories`), `reports` and `system` (`GET /healthz`). `reports` has:
+Today the modules are `auth`, `categories` (`GET /categories`), `reports` and `system` (`GET /healthz`). `auth` has:
+
+- `GET /me`: the caller's user id and whether the session is anonymous;
+- `POST /me/guest-transfers`: a single-use ticket, valid for one hour, tied to the caller's anonymous session (403 for a caller with an account). Only its sha256 is stored, in `guest_transfers`; the database sets and checks the expiry;
+- `POST /me/guest-transfers/claim`: moves the ticket's anonymous user's reports, aportes and support to the caller's account (204; 400 for a malformed body or an empty or too long ticket, 403 for an anonymous caller, 404 for an unknown, used or expired ticket).
+
+Its repository (`internal/auth/repository`) writes `reports`, `report_contributions` and `report_supports`, tables of the `reports` module, on purpose: consuming the ticket and moving the data must be one transaction, so that a failure moves nothing and leaves the ticket claimable, and modules do not share transactions. That SQL belongs to `auth` and is covered by its tests. The move also keeps every neighbor counted once: duplicate support is dropped, and an author never keeps a support row on their own report.
+
+`reports` has:
 
 - `POST /reports` (publish, multipart), `GET /reports` (feed, with the optional `category` and `status` filters), `GET /reports/map` (same filters), `GET /reports/search` and `GET /reports/{id}`, which also returns the affected count, the number of aportes and the caller's support state;
 - `POST /reports/similar`: open reports within 300 m whose title and details are close in meaning (503 when Voyage is unavailable);
 - `PUT`/`DELETE /reports/{id}/support`: "También me afecta" (409 for the author, who always counts as affected);
 - `GET`/`POST /reports/{id}/contributions`: list the aportes of a report, and add one (text, optional photo, optional author name), which also marks the caller's support in one transaction.
 
-Each module exposes a `Register(r chi.Router, verifier auth.RequestVerifier, ...)` function (modules that need the database or file storage also take their store), which `internal/platform/httpserver` calls to mount it.
+Each module exposes a `Register(r chi.Router, verifier auth.RequestVerifier, ...)` function (modules that need the database or file storage also take their repository or store), which `internal/platform/httpserver` calls to mount it.
 
 ## Contract
 
@@ -98,7 +106,7 @@ The HTTP layer (routes, handler interfaces, request and response types) is alway
 1. Create `openapi/modules/<module>.yaml` with the paths, and reference each path from `openapi/openapi.yaml` (plus a tag with the module name in its `tags` list).
 2. Create `openapi/config/<module>.yaml`, copying an existing config and changing `output` (`internal/<module>/api/generated.go`) and `include-tags`.
 3. `make generate-api`.
-4. Create `internal/<module>/` with `handler.go`, `service.go`, `domain.go` (models), `dto.go` and `Register(r chi.Router, verifier auth.RequestVerifier) error` (copy `internal/auth/` as a reference), and mount it in `internal/platform/httpserver/routes.go`.
+4. Create `internal/<module>/` with `handler.go`, `service.go`, `domain.go` (models), `dto.go` and `Register(r chi.Router, verifier auth.RequestVerifier, ...) error` (copy `internal/auth/` as a reference), and mount it in `internal/platform/httpserver/routes.go`.
 5. Add tests: handlers through the module's router with a fake verifier, including a 401 without a token for protected operations.
 
 ### Database access
@@ -154,8 +162,14 @@ Daily use:
 | `make run` | Run the API (`go run ./cmd/punto-vecinal-api`). |
 | `make watch` | Run with live reload (air, config in `.air.toml`). |
 | `make build` | Build the binary (`./main`). |
-| `make test` | Run all tests (`go test ./... -v`). |
+| `make test` | Run all tests (`go test ./... -v`). Tests that need a database are skipped unless `TEST_DATABASE_URL` points at a migrated one. |
 | `make fmt` / `make vet` / `make tidy` | Format, vet, and tidy modules. |
+
+The database tests (today `internal/auth/repository`) create their own rows and remove them. With the local stack up and migrated:
+
+```
+TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres make test
+```
 
 Code generation (see [Code generation](#code-generation)):
 
